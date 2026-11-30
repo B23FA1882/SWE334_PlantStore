@@ -4,8 +4,8 @@ create or replace function public.guard_botxon_order()
 returns trigger language plpgsql security invoker set search_path = '' as $$
 begin
   if old.payment_ref like 'botxon:%' then
-    if new.payment_ref is distinct from old.payment_ref and not
-       (old.payment_ref = 'botxon:creating' and new.payment_ref like 'botxon:%' and new.payment_ref <> 'botxon:creating') then
+    if new.payment_ref is distinct from old.payment_ref and not coalesce(
+       (old.payment_ref = 'botxon:creating' and current_user = 'service_role' and (new.payment_ref is null or (new.payment_ref like 'botxon:%' and new.payment_ref <> 'botxon:creating'))),false) then
       raise exception 'Botxon invoice reference is locked';
     end if;
     if new.status = 'cancelled' then
