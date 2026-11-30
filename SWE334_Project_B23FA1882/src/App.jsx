@@ -228,6 +228,8 @@ function Orders() {
   const [canceling,setCanceling]=useState(null)
   const [invoice,setInvoice]=useState(null)
   const [checking,setChecking]=useState(false)
+  const [testBusy,setTestBusy]=useState(false)
+  const [notice,setNotice]=useState('')
   useEffect(()=>{
     if(!supabase||!user)return
     let alive=true
@@ -251,8 +253,27 @@ function Orders() {
     finally{setCanceling(null)}
   }
   const signOut=async()=>{await supabase.auth.signOut()}
+  const closeInvoice=()=>{
+    setInvoice(null)
+    setError('')
+    setNotice('QR цонх хаагдлаа. Нэхэмжлэх хүчинтэй хэвээр; төлбөрөө шалгах эсвэл QR-г дахин нээж болно.')
+  }
+  const createTestOrder=async()=>{
+    if(!window.confirm('1,000₮-ийн туршилтын захиалга үүсгэх үү? Банкны апп-аар баталгаажуулбал бодит мөнгө шилжинэ. Бараа хүргэхгүй.'))return
+    setTestBusy(true);setError('');setNotice('')
+    try{
+      const {data,error}=await supabase.functions.invoke('botxon-test-order',{body:{}})
+      if(error||!data?.orderId)throw new Error(error?.message||'Туршилтын захиалга үүссэнгүй.')
+      const {data:row,error:readError}=await supabase.from('orders').select('*, order_items(quantity,unit_price,products(name))').eq('id',data.orderId).single()
+      if(readError||!row)throw new Error('Захиалгын жагсаалтаа шинэчилнэ үү.')
+      setOrders(items=>[row,...items.filter(item=>item.id!==row.id)])
+      setNotice('1,000₮-ийн туршилтын захиалга бэлэн. QPay-аар төлөх товчийг дараарай.')
+    }catch(err){setError(err.message)}
+    finally{setTestBusy(false)}
+  }
   const pay=async order=>{
-    setPaying(order.id);setError('')
+    if(!order.payment_ref&&!window.confirm('QPay нэхэмжлэх үүсгэх үү? QR үүссэний дараа Botxon-оор хүчингүй болгох хүртэл захиалгыг цуцлах боломжгүй.'))return
+    setPaying(order.id);setError('');setNotice('')
     try{
       const {data,error}=await supabase.functions.invoke('botxon-invoice',{body:{orderId:order.id}})
       if(error){
@@ -262,7 +283,11 @@ function Orders() {
       }
       if(!data?.invoice_id)throw new Error('QPay нэхэмжлэх үүссэнгүй.')
       setInvoice({orderId:order.id,...data});setOrders(items=>items.map(item=>item.id===order.id?{...item,payment_ref:'botxon:'+data.invoice_id}:item))
-    }catch(err){setError('QPay төлбөр: '+err.message)}
+    }catch(err){
+      setError('QPay төлбөр: '+err.message)
+      const {data:latest}=await supabase.from('orders').select('payment_ref,status').eq('id',order.id).maybeSingle()
+      if(latest)setOrders(items=>items.map(item=>item.id===order.id?{...item,...latest}:item))
+    }
     finally{setPaying(null)}
   }
   useEffect(()=>{
@@ -282,19 +307,19 @@ function Orders() {
     timer=setTimeout(poll,12000)
     return ()=>{stopped=true;clearTimeout(timer)}
   },[invoice?.orderId])
-  const checkPayment=async()=>{
-    if(!invoice)return
-    setChecking(true);setError('')
+  const checkPayment=async(orderId)=>{
+    if(!orderId)return
+    setChecking(true);setError('');setNotice('')
     try{
-      const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId:invoice.orderId}})
+      const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId}})
       if(error){
         let message=error.message
         try{const details=await error.context?.json();message=details?.error||message}catch{/* response unavailable */}
         throw new Error(message)
       }
       if(data?.status==='paid'){
-        setOrders(items=>items.map(item=>item.id===invoice.orderId?{...item,status:'paid'}:item))
-        setInvoice(null)
+        setOrders(items=>items.map(item=>item.id===orderId?{...item,status:'paid'}:item))
+        setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.')
       }else if(data?.status==='failed')setError('Нэхэмжлэх амжилтгүй болсон. Админтай холбогдоно уу.')
       else setError('QPay төлбөр хараахан баталгаажаагүй байна. Төлбөр хийсний дараа дахин шалгана уу.')
     }catch(err){setError('QPay шалгалт: '+err.message)}
@@ -302,7 +327,9 @@ function Orders() {
   }
 
   return <main className="page-shell"><div className="section-heading"><p className="eyebrow">МИНИЙ БҮРТГЭЛ</p><h1 className="serif">Миний захиалгууд</h1><p>Сайн байна уу, {profile?.full_name || user.email}</p><button className="secondary-btn mt-5" onClick={signOut}><LogIn size={17}/> Гарах</button></div>
+    {notice&&<p className="mb-6 rounded-xl bg-[#e6efe3] p-4 text-sm" role="status">{notice}</p>}
     {error&&<p className="error-text mb-6" role="alert">{error}</p>}
+    {profile?.role==='admin'&&<div className="order-card mb-6"><p className="eyebrow">ЗӨВХӨН АДМИН</p><h2 className="text-xl font-semibold mt-2">QPay төлбөрийн туршилт — 1,000₮</h2><p className="text-sm mt-2 text-[#748274]">Бараа хүргэхгүй. Банкны апп-аар зөвшөөрвөл бодит мөнгө шилжинэ.</p><button className="primary-btn mt-4" disabled={testBusy} onClick={createTestOrder}>{testBusy?'Үүсгэж байна...':'1,000₮ туршилтын захиалга үүсгэх'}<ArrowRight size={17}/></button></div>}
     {loading?<div className="empty-state">Захиалга ачаалж байна...</div>:!orders.length?<div className="space-y-4">
       <div className="flex justify-end">
         <Link to="/shop" className="primary-btn">Ургамал сонгох <ArrowRight size={17}/></Link>
@@ -311,17 +338,17 @@ function Orders() {
         <ShoppingBag size={36} aria-hidden="true"/>
         <p>Захиалгын түүх хоосон байна.</p>
       </div>
-    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div><div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Нэхэмжлэх үүссэн тул админтай холбогдоно уу.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button></div>}</article>)}</div>}
+    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div><div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
     {invoice&&<div className="fixed inset-0 z-50 bg-[#15251b]/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="QPay төлбөр">
       <div className="bg-[#fafaf5] text-[#254b37] w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[94vh] overflow-y-auto">
-        <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={()=>setInvoice(null)} aria-label="Хаах"><X size={20}/></button></div>
+        <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={closeInvoice} aria-label="Хаах"><X size={20}/></button></div>
         <p className="mt-4 text-sm text-[#65766b]">Банкны аппликейшнээр QR кодыг уншуулж төлнө үү. Төлбөрийг автоматаар шалгана. Энэ нь бодит төлбөр байж болно.</p>
         {invoice.qr_image?<img className="mx-auto my-5 w-60 h-60 object-contain rounded-2xl bg-white p-3" alt="QPay төлбөрийн QR код" src={invoice.qr_image.startsWith('data:image/')?invoice.qr_image:`data:image/png;base64,${invoice.qr_image}`}/>:<p className="my-7 text-center text-sm text-[#8e7456]">QR зураг буцаагдаагүй. Доорх банкны холбоосоор төлнө үү.</p>}
         <div className="text-center font-semibold text-2xl">{money(invoice.amount)}</div>
         {invoice.urls?.length>0&&<div className="flex flex-wrap gap-2 justify-center mt-5">{invoice.urls.map((link,i)=><a key={i} href={link.link} target="_blank" rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div>}
         {error&&<p className="error-text mt-4" role="alert">{error}</p>}
-        <button className="primary-btn w-full justify-center mt-6" disabled={checking} onClick={checkPayment}>{checking?'Шалгаж байна...':'Төлбөр шалгах'} <Check size={17}/></button>
-        <button className="w-full mt-4 text-sm underline" onClick={()=>setInvoice(null)}>Дараа төлөх</button>
+        <button className="primary-btn w-full justify-center mt-6" disabled={checking} onClick={()=>checkPayment(invoice.orderId)}>{checking?'Шалгаж байна...':'Төлбөр шалгах'} <Check size={17}/></button>
+        <button className="w-full mt-4 text-sm underline" onClick={closeInvoice}>QR хаах — дараа төлөх</button>
       </div>
     </div>}
   </main>
