@@ -1,6 +1,6 @@
 # GREENROOM — Office Plant Store (SWE334)
 
-**React (Vite + JavaScript) · Tailwind CSS · Motion · Supabase · QPay sandbox · GitHub · Vercel**
+**React (Vite + JavaScript) · Tailwind CSS · Motion · Supabase · Botxon QPay · GitHub · Vercel**
 
 A plant and flower store for modern offices in Mongolia. The UI adapts the **interaction concept** from a provided 21st.dev skincare-product-shelf reference: three floating shelves, product-to-detail spring animation, responsive browsing, and an interactive cart. The cosmetics have been replaced with **original SVG plant illustrations** and Mongolian copy, care instructions and MNT prices.
 
@@ -9,7 +9,7 @@ A plant and flower store for modern offices in Mongolia. The UI adapts the **int
 - **Guest** — landing page, 12-item shelf, catalog, search by name, category and max price, sorting, pagination and details.
 - **Customer** — register/login/logout/password reset, persistent cart, order placement and own order history. Order total and stock are calculated/validated server-side by an RPC.
 - **Admin** — products CRUD + file preview/Storage upload, order/user/payment lists, order and revenue stats. Admin role is stored in RLS-protected `profiles.role`, not user-editable metadata.
-- **Payment (requires QPay sandbox merchant credentials)** — browser displays provider QR/bank links; Edge Functions verify payments with the QPay Merchant V2 API before marking orders paid. Prior Stripe test orders remain auditable.
+- **Payment (Botxon gateway credentials required)** — QR invoice, HMAC webhook and server-side payment verification.
 
 ## 1. Run locally
 
@@ -48,43 +48,38 @@ The UI starts in **preview mode** without `.env.local`, using 12 local sample pl
 
 > Never put `service_role`, QPay client secret, Stripe secret or webhook secret into a `VITE_*` variable. Vite publishes those variables to browsers.
 
-## 3. QPay Merchant V2 sandbox (from user-provided Merchant V2 Postman collection)
+## 3. Botxon Payment Gateway — QPay
 
-**Current setup:** database support + four QPay-aware Edge Functions are deployed to connected Supabase, but the uploaded Postman collection has **no merchant credentials**. The UI is ready on the feature branch. QPay is **not yet an end-to-end verified payment system** until the merchant sandbox secrets are configured and a completed sandbox transaction is checked.
+This branch uses Botxon (not direct QPay Merchant V2) per https://botxon.chat/gateway/docs.
+The gateway key may be live; no sandbox or cancellation endpoint is documented.
+Rotate any exposed credentials before activation. Never put credentials in React or GitHub.
 
-Documentation: https://developer.qpay.mn/mn/docs/merchant?version=2.0.0
+Supabase Edge Function Secrets:
+- BOTXON_GATEWAY_URL=https://botxon.chat
+- BOTXON_GATEWAY_KEY=your newly issued key
+- BOTXON_WEBHOOK_SECRET=your newly issued webhook secret
 
-### Set server-only secrets (Supabase → Edge Functions → Secrets)
+Register the webhook URL with Botxon: https://YOUR_REF.supabase.co/functions/v1/botxon-webhook
+(no Supabase JWT; authenticated by raw-body HMAC-SHA256).
+Botxon sends the webhook only once; the GET invoice status is authoritative.
+The authenticated browser invokes botxon-invoice and botxon-status, with 12-second
+polling while the QR modal is open and a manual status check.
 
-| Name | Value |
-| --- | --- |
-| `QPAY_CLIENT_ID` | Merchant sandbox client ID issued by QPay |
-| `QPAY_CLIENT_SECRET` | Merchant sandbox secret issued by QPay |
-| `QPAY_INVOICE_CODE` | Invoice code issued by QPay |
-| `QPAY_BASE_URL` | `https://merchant-sandbox.qpay.mn` |
-| `QPAY_RECEIVER_CODE` | Optional, when QPay supplies a specific code; defaults to `terminal` |
+For a new project apply qpay-invoices.sql then botxon-gateway.sql after the original schema;
+deploy botxon-invoice, botxon-status and botxon-webhook with _shared/botxon.ts.
+The two server-only RPCs save invoices and confirm verified payment atomically.
+The payments provider is qpay and the external ID uses botxon:<invoiceId> for idempotency.
+The database guard prevents cancellation or replacement of a Botxon invoice.
+Explicit 400/401/429 invoice creation rejection releases the reservation; an ambiguous
+network/server failure requires merchant support reconciliation before retrying.
+The gateway documentation has no cancellation/refund endpoint. A generated invoice
+cannot be cancelled in the app. Do not manually release a claim or restock without confirming
+that the remote invoice cannot receive payment.
 
-The Postman collection's `TEST_INVOICE` and receiver code `83` are examples only — **do not assume they are your merchant account credentials**.
-
-### Database and functions
-
-- Core database migration creates 8 tables. The additional `supabase/sql/qpay-invoices.sql` creates a 9th table with owner-only read RLS; run on fresh databases.
-- `supabase/sql/qpay-confirm-payment.sql` adds a **service-role-only transactional RPC**. The user, anon, and authenticated roles cannot call it directly.
-- Deploy `qpay-invoice` and `qpay-status` with JWT verification; deploy `qpay-callback` without a Supabase JWT (it calls QPay directly to verify a payment before marking paid); update `cancel-order` for QPay cancellation.
-- Deploy each function with `_shared/qpay.ts` as a sibling folder; `supabase/config.toml` defines JWT policy.
-- The callback URL is generated as `https://YOUR_REF.supabase.co/functions/v1/qpay-callback?order_id=<uuid>` for every invoice; QPay API receives it in the `callback_url` field. A callback by itself never marks an order paid.
-
-### Checkout test
-
-1. Sign in, add an active product, create a **new order** in `/cart`.
-2. In `/orders`, choose `QPay-аар төлөх`. The server calls `POST /v2/invoice` and saves a QR/deeplink invoice.
-3. Pay using the sandbox environment. Then press `Төлбөр шалгах`; the server calls `POST /v2/payment/check` and confirms paid amount, payment status and currency.
-4. Check `orders.status='paid'`, `payments.provider='qpay'`, `qpay_invoices.status='paid'`.
-5. Test an unpaid invoice cancellation; the QPay invoice is deleted before restoring product stock.
-6. Check logs for duplicate notifications and payment RPC errors. Stripe test checkout functions are retained for historical sessions but not used for **new** UI checkout.
-
-For existing unpaid Stripe orders with `payment_ref` set, first safely cancel that old test order, then create a new QPay order. Never rewrite an old payment reference manually. **Do not use real funds until the provider authorizes production and the sandbox checklist passes.**
-
+Before deploying to main, verify QR creation, a provider-authorized payment test, webhook
+delivery, amount and reference mismatch rejection, and duplicate confirmation.
+Legacy Stripe and direct QPay code is retained only during migration; do not use
+those endpoints to start a new payment for a Botxon order.
 
 ## Cancel an unpaid order
 
