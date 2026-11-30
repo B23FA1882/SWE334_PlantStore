@@ -25,7 +25,7 @@ export function StoreProvider({ children }) {
     if (error) {
       setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
     } else {
-      setProducts((data || []).map(item => ({
+      setProducts((data || []).filter(item=>item.slug!=='internal-botxon-test-1000').map(item => ({
         ...item, category: item.categories?.name || 'Ургамал', price: Number(item.price),
       })))
       setDbError('')
