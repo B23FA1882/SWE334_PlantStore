@@ -33,7 +33,9 @@ export default {
 
       // A previously opened Stripe Checkout must be closed FIRST.
       // A completed or paid session must never be cancelled or restocked.
-      if (order.payment_ref?.startsWith('qpay:')) {
+      if (order.payment_ref?.startsWith('botxon:')) {
+        return Response.json({ error: 'Botxon QR нэхэмжлэхийг үйлчилгээ үзүүлэгч хүчингүй болгоогүй тул захиалгыг цуцлах боломжгүй. Төлбөрөө шалгана уу.' }, { status: 409 })
+      } else if (order.payment_ref?.startsWith('qpay:')) {
         const invoiceId = order.payment_ref.slice(5)
         // A notification is not enough: check provider payment before cancelling.
         const verified = await verifyQPayPayment(invoiceId, Number((await ctx.supabaseAdmin
