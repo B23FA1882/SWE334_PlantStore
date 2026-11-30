@@ -22,7 +22,15 @@ export default {
         .eq('id',order.id).eq('user_id',order.user_id).eq('status','pending').is('payment_ref',null).select('id')
       if(claimError||!claimed?.length)throw new GatewayError(409,'Захиалгын төлөв өөрчлөгдсөн байна.')
       // If creation has an ambiguous result, keep the claim rather than create a second payable invoice.
-      const result=await gateway('POST',undefined,{amount,description:'GREENROOM захиалга #'+order.id.slice(0,8),orderRef:order.id},12000)
+      let result
+      try {
+        result=await gateway('POST',undefined,{amount,description:'GREENROOM захиалга #'+order.id.slice(0,8),orderRef:order.id},12000)
+      } catch(e) {
+        // Documented explicit rejections: no invoice created. Unknown/network/502 failures remain locked.
+        if(e instanceof GatewayError && [400,401,429].includes(e.upstreamStatus||0))
+          await admin.from('orders').update({payment_ref:null}).eq('id',order.id).eq('status','pending').eq('payment_ref','botxon:creating')
+        throw e
+      }
       if(!validInvoice(result?.id))throw new GatewayError(502,'Botxon нэхэмжлэхийн ID буруу байна.')
       checkIdentity(result,order,result.id)
       const display=await invoiceDisplay(result)
