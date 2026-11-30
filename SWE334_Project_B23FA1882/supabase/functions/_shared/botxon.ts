@@ -2,7 +2,7 @@ import QRCode from 'npm:qrcode@1.5.4'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 export class GatewayError extends Error {
-  constructor(public status: number, message: string) { super(message) }
+  constructor(public status: number, message: string, public upstreamStatus?: number) { super(message) }
 }
 export const validOrder = (v: unknown): v is string => typeof v==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
 export const validInvoice = (v: unknown): v is string => typeof v==='string' && v.length>0 && v.length<=200 && v!=='creating'
@@ -19,7 +19,7 @@ export async function gateway(method: 'GET'|'POST',id?: string,body?: unknown,ti
     method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'application/json'},
     ...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(timeout)
   })
-  if(!res.ok)throw new GatewayError(res.status===429?429:502,'Botxon API алдаа ('+res.status+').')
+  if(!res.ok)throw new GatewayError(res.status===429?429:502,'Botxon API алдаа ('+res.status+').',res.status)
   return await res.json()
 }
 export function signatureOK(raw: string,signature: string) {
