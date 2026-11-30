@@ -230,6 +230,18 @@ function Orders() {
   const [checking,setChecking]=useState(false)
   const [testBusy,setTestBusy]=useState(false)
   const [notice,setNotice]=useState('')
+  // QPay bank deep links require an installed mobile app; desktop browsers use QR.
+  const isMobile = typeof navigator !== 'undefined' && (
+    navigator.userAgentData?.mobile === true ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+  const paymentLinks = (invoice?.urls || []).filter(item=>{
+    try {
+      const url=new URL(item.link)
+      return isMobile || url.protocol==='https:'
+    } catch { return false }
+  })
   useEffect(()=>{
     if(!supabase||!user)return
     let alive=true
@@ -342,10 +354,12 @@ function Orders() {
     {invoice&&<div className="fixed inset-0 z-50 bg-[#15251b]/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="QPay төлбөр">
       <div className="bg-[#fafaf5] text-[#254b37] w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[94vh] overflow-y-auto">
         <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={closeInvoice} aria-label="Хаах"><X size={20}/></button></div>
-        <p className="mt-4 text-sm text-[#65766b]">Банкны аппликейшнээр QR кодыг уншуулж төлнө үү. Төлбөрийг автоматаар шалгана. Энэ нь бодит төлбөр байж болно.</p>
-        {invoice.qr_image?<img className="mx-auto my-5 w-60 h-60 object-contain rounded-2xl bg-white p-3" alt="QPay төлбөрийн QR код" src={invoice.qr_image.startsWith('data:image/')?invoice.qr_image:`data:image/png;base64,${invoice.qr_image}`}/>:<p className="my-7 text-center text-sm text-[#8e7456]">QR зураг буцаагдаагүй. Доорх банкны холбоосоор төлнө үү.</p>}
+        <p className="mt-4 text-sm text-[#65766b]">{isMobile?'Банкны апп сонгох эсвэл QR кодыг өөр төхөөрөмжөөр уншуулна уу.':'Гар утасныхаа банкны аппын QR уншигчаар доорх кодыг уншуулна уу. Компьютер дээр банкны гар утасны апп нээгдэхгүй.'} Төлбөрийг автоматаар шалгана. Энэ нь бодит төлбөр байж болно.</p>
+        {invoice.qr_image?<img className="mx-auto my-5 w-60 h-60 object-contain rounded-2xl bg-white p-3" alt="QPay төлбөрийн QR код" src={invoice.qr_image.startsWith('data:image/')?invoice.qr_image:`data:image/png;base64,${invoice.qr_image}`}/>:<p className="my-7 text-center text-sm text-[#8e7456]">QR зураг буцаагдаагүй. {paymentLinks.length?'Доорх холбоосыг ашиглана уу.':'Гар утаснаасаа сайтаа нээх эсвэл админтай холбогдоно уу.'}</p>}
         <div className="text-center font-semibold text-2xl">{money(invoice.amount)}</div>
-        {invoice.urls?.length>0&&<div className="flex flex-wrap gap-2 justify-center mt-5">{invoice.urls.map((link,i)=><a key={i} href={link.link} target="_blank" rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div>}
+        {paymentLinks.length>0&&<div className="mt-5"><p className="text-center text-xs text-[#65766b] mb-3">{isMobile?'Банкны апп-аар төлөх (апп суулгасан байх шаардлагатай)':'Веб төлбөрийн холбоос'}</p><div className="flex flex-wrap gap-2 justify-center">{paymentLinks.map((link,i)=><a key={i} href={link.link} target={link.link.startsWith('https:')&&!isMobile?'_blank':undefined} rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div></div>}
+        {!isMobile&&<p className="mt-5 rounded-xl bg-[#e6efe3] p-3 text-center text-sm text-[#254b37]">Банкны аппын товчнууд зөвхөн гар утсан дээр харагдана. QR уншуулж төлсний дараа доорх товчийг дарна уу.</p>}
+        {isMobile&&<p className="mt-4 text-center text-xs text-[#65766b]">Апп нээгдэхгүй бол QR ашиглах эсвэл тухайн банкны апп суулгасан эсэхээ шалгана уу. Төлсний дараа энэ хуудас руу буцаж ирнэ.</p>}
         {error&&<p className="error-text mt-4" role="alert">{error}</p>}
         <button className="primary-btn w-full justify-center mt-6" disabled={checking} onClick={()=>checkPayment(invoice.orderId)}>{checking?'Шалгаж байна...':'Төлбөр шалгах'} <Check size={17}/></button>
         <button className="w-full mt-4 text-sm underline" onClick={closeInvoice}>QR хаах — дараа төлөх</button>
