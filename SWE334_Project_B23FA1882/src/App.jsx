@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase'
 import { demoPlants, money } from './data/demoPlants'
 import { useStore } from './store/StoreProvider'
 import PlantArt from './components/PlantArt'
+import AdminAnalytics from './components/AdminAnalytics'
 import PlantShelf, { PlantDetail } from './components/PlantShelf'
 
 function Header() {
@@ -358,7 +359,7 @@ function Orders() {
         <ShoppingBag size={36} aria-hidden="true"/>
         <p>Захиалгын түүх хоосон байна.</p>
       </div>
-    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div><div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
+    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div>{o.status==='paid'&&<p className="mt-3 text-sm text-[#55715d]">Хүргэлт: {({unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'})[o.fulfillment_status]||'Бэлтгээгүй'}</p>}<div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
     {invoice&&<div className="fixed inset-0 z-50 bg-[#15251b]/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="QPay төлбөр">
       <div className="bg-[#fafaf5] text-[#254b37] w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[94vh] overflow-y-auto">
         <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={closeInvoice} aria-label="Хаах"><X size={20}/></button></div>
@@ -390,16 +391,33 @@ function Admin() {
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [busy,setBusy]=useState(false)
+  const [adminLoading,setAdminLoading]=useState(true)
+  const [query,setQuery]=useState('')
+  const [statusFilter,setStatusFilter]=useState('all')
+  const [deliveryBusy,setDeliveryBusy]=useState(null)
 
   const loadAdmin=async()=>{
+    setAdminLoading(true);setError('')
     const [o,u,pm]=await Promise.all([
-      supabase.from('orders').select('id,total_amount,status,created_at,profiles(full_name)').order('created_at',{ascending:false}),
+      supabase.from('orders').select('id,total_amount,status,fulfillment_status,created_at,profiles(full_name),order_items(products(slug))').order('created_at',{ascending:false}),
       supabase.from('profiles').select('id,full_name,role,created_at'),
-      supabase.from('payments').select('id,amount,status,provider,created_at').order('created_at',{ascending:false}),
+      supabase.from('payments').select('id,order_id,amount,status,provider,created_at').order('created_at',{ascending:false}),
     ])
-    setOrders(o.data||[]);setUsers(u.data||[]);setPayments(pm.data||[])
+    if(o.error||u.error||pm.error){setError('Админы өгөгдлийг бүрэн татаж чадсангүй. Дахин шинэчилнэ үү.');setAdminLoading(false);return}
+    setOrders(o.data||[]);setUsers(u.data||[]);setPayments(pm.data||[]);setAdminLoading(false)
   }
   useEffect(()=>{loadAdmin()},[])
+  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(timer)},[notice])
+  const setDelivery=async(order,value)=>{
+    if(order.status!=='paid'||!['unfulfilled','preparing','shipped','delivered'].includes(value))return
+    setDeliveryBusy(order.id);setError('')
+    try{
+      const {data,error}=await supabase.from('orders').update({fulfillment_status:value}).eq('id',order.id).eq('status','paid').select('id,fulfillment_status').single()
+      if(error||!data)throw new Error('Хүргэлтийн төлөвийг шинэчилж чадсангүй.')
+      setOrders(current=>current.map(o=>o.id===order.id?{...o,fulfillment_status:data.fulfillment_status}:o))
+      setNotice('Хүргэлтийн төлөв шинэчлэгдлээ.')
+    }catch(err){setError(err.message)}finally{setDeliveryBusy(null)}
+  }
   const startEdit=p=>{setEditing(p.id);setForm({...empty,...p,category_id:p.category_id||''});setImage(null);setPreview(p.image_url||'');window.scrollTo({top:150,behavior:'smooth'})}
   const reset=()=>{setEditing(null);setForm(empty);setImage(null);setPreview('');setError('');setNotice('')}
   const onFile=e=>{
@@ -410,7 +428,7 @@ function Admin() {
   const save=async e=>{
     e.preventDefault();setError('');setNotice('');setBusy(true)
     try{
-      if(form.name.trim().length<2||Number(form.price)<0||Number(form.stock)<0||!form.category_id)throw new Error('Нэр, ангилал, үнэ, үлдэгдлээ шалгана уу.')
+      if(form.name.trim().length<2||!form.slug.trim().match(/^[a-z0-9-]+$/)||form.slug==='internal-botxon-test-1000'||form.price===''||form.stock===''||!Number.isSafeInteger(Number(form.price))||!Number.isSafeInteger(Number(form.stock))||Number(form.price)<1||Number(form.stock)<0||!form.category_id)throw new Error('Нэр, ангилал, үнэ, үлдэгдлээ шалгана уу.')
       let image_url=form.image_url||null
       if(image){
         const path=`catalog/${crypto.randomUUID()}.${image.name.split('.').pop().toLowerCase()}`
@@ -422,21 +440,33 @@ function Admin() {
       const query=editing?supabase.from('products').update(payload).eq('id',editing):supabase.from('products').insert(payload)
       const {error:saveError}=await query
       if(saveError)throw saveError
-      setNotice('Амжилттай хадгаллаа.');await refreshProducts();reset()
+      await refreshProducts();reset();setNotice('Амжилттай хадгаллаа.')
     }catch(err){setError(err.message)}finally{setBusy(false)}
   }
   const remove=async plant=>{
     if(!window.confirm(`"${plant.name}" бүтээгдэхүүнийг устгах уу? Холбоотой захиалга байвал устгах боломжгүй.`))return
     const {error}=await supabase.from('products').delete().eq('id',plant.id)
-    if(error)setError(error.message);else await refreshProducts()
+    if(error)setError(error.message);else {await refreshProducts();setNotice('Бүтээгдэхүүн устгагдлаа.')}
   }
-  const revenue=orders.filter(o=>o.status==='paid').reduce((a,o)=>a+Number(o.total_amount),0)
-  const latest=orders.slice(0,6).reverse()
-  const max=Math.max(1,...latest.map(o=>Number(o.total_amount)))
-  return <main className="page-shell"><div className="section-heading"><p className="eyebrow">MANAGEMENT / GREENROOM</p><h1 className="serif">Админ самбар</h1><p>Бүтээгдэхүүн, захиалга, орлогын удирдлага</p></div>
-    <div className="grid sm:grid-cols-3 gap-4 mb-10"><div className="stat-card"><span>Бүтээгдэхүүн</span><strong>{products.length}</strong><Leaf size={21}/></div><div className="stat-card"><span>Захиалга</span><strong>{orders.length}</strong><ShoppingBag size={21}/></div><div className="stat-card"><span>Төлөгдсөн орлого</span><strong className="text-2xl">{money(revenue)}</strong><BarChart3 size={21}/></div></div>
-    <div className="flex gap-3 overflow-auto border-b border-[#dce2d5] mb-8 pb-3">{[['products','Бүтээгдэхүүн'],['orders','Захиалга'],['users','Хэрэглэгч'],['payments','Төлбөр']].map(([value,label])=><button key={value} className={tab===value?'tab-active':'tab'} onClick={()=>setTab(value)}>{label}</button>)}</div>
-    {error&&<p className="error-text mb-4" role="alert">{error}</p>}{notice&&<p className="success-text mb-4">{notice}</p>}
+  const labels={paid:'Төлөгдсөн',pending:'Хүлээгдэж буй',cancelled:'Цуцлагдсан',failed:'Амжилтгүй',refunded:'Буцаагдсан'}
+  const deliveryLabels={unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'}
+  const isTest=o=>o.order_items?.some(i=>i.products?.slug==='internal-botxon-test-1000')
+  const actualOrders=orders.filter(o=>!isTest(o))
+  const actualIds=new Set(actualOrders.map(o=>o.id))
+  const revenue=payments.filter(p=>p.status==='paid'&&actualIds.has(p.order_id)).reduce((a,p)=>a+Number(p.amount),0)
+  const matches=(...fields)=>fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const visibleOrders=orders.filter(o=>(statusFilter==='all'||o.status===statusFilter)&&matches(o.id,o.profiles?.full_name,labels[o.status],isTest(o)?'туршилт':''))
+  const visibleUsers=users.filter(u=>(statusFilter==='all'||u.role===statusFilter)&&matches(u.full_name,u.id))
+  const visiblePayments=payments.filter(p=>(statusFilter==='all'||p.status===statusFilter)&&matches(p.id,p.order_id,p.provider,labels[p.status]))
+  const visibleProducts=products.filter(p=>(statusFilter==='all'||String(p.active!==false)===statusFilter)&&matches(p.name,p.slug,p.category))
+  const filters=tab==='orders'?['pending','paid','cancelled']:tab==='users'?['admin','customer']:tab==='payments'?['pending','paid','failed','refunded']:['true','false']
+  const filterLabel={...labels,admin:'Админ',customer:'Хэрэглэгч',true:'Идэвхтэй',false:'Нуугдсан'}
+  return <main className="page-shell"><div className="section-heading"><p className="eyebrow">GREENROOM / УДИРДЛАГА</p><h1 className="serif">Админ самбар</h1><p>Бүтээгдэхүүн, захиалга, орлогын удирдлага</p></div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"><div className="stat-card"><span>Бүтээгдэхүүн</span><strong>{products.length}</strong><Leaf size={21}/></div><div className="stat-card"><span>Захиалга</span><strong>{actualOrders.length}</strong><ShoppingBag size={21}/></div><div className="stat-card"><span>Хэрэглэгч</span><strong>{users.length}</strong><UserRound size={21}/></div><div className="stat-card"><span>Баталгаажсан орлого</span><strong className="text-2xl">{money(revenue)}</strong><BarChart3 size={21}/></div></div>
+    <AdminAnalytics orders={orders} users={users} payments={payments} loading={adminLoading}/>
+    <div className="flex gap-3 overflow-auto border-b border-[#dce2d5] mb-8 pb-3">{[['products','Бүтээгдэхүүн'],['orders','Захиалга'],['users','Хэрэглэгч'],['payments','Төлбөр']].map(([value,label])=><button key={value} className={tab===value?'tab-active':'tab'} onClick={()=>{setTab(value);setQuery('');setStatusFilter('all')}}>{label}</button>)}</div>
+    {error&&<p className="error-text mb-4" role="alert">{error}</p>}{notice&&<div className="greenroom-toast" role="status"><Check size={20}/><span>{notice}</span><button aria-label="Хаах" onClick={()=>setNotice('')}><X size={16}/></button></div>}
+    <div className="flex flex-wrap gap-3 mb-6"><input className="input flex-1 min-w-[160px]" aria-label="Админ хайлт" placeholder="Нэр эсвэл дугаараар хайх..." value={query} onChange={e=>setQuery(e.target.value)}/><select className="input flex-1 min-w-[140px]" aria-label="Төлөвөөр шүүх" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Бүх төлөв</option>{filters.map(v=><option key={v} value={v}>{filterLabel[v]||v}</option>)}</select><button className="secondary-btn" disabled={adminLoading} onClick={loadAdmin}>{adminLoading?'Ачаалж байна...':'Шинэчлэх'}</button></div>
     {tab==='products'&&<div className="grid xl:grid-cols-[.85fr_1.15fr] gap-8 items-start"><form className="admin-form space-y-4" onSubmit={save}><div className="flex items-center justify-between"><h2 className="serif text-2xl">{editing?'Бүтээгдэхүүн засах':'Шинэ ургамал'}</h2>{editing&&<button type="button" onClick={reset} aria-label="Болих"><X size={20}/></button>}</div>
       <label className="form-field">Нэр<input required minLength="2" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
       <label className="form-field">Slug (латин, URL)<input required pattern="[a-z0-9-]+" value={form.slug} onChange={e=>setForm({...form,slug:e.target.value})}/></label>
@@ -450,10 +480,10 @@ function Admin() {
       {preview&&<img src={preview} alt="Зургийн урьдчилсан харагдац" className="w-32 h-32 object-contain rounded-xl bg-[#f0f1e8]"/>}
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Нийтэд харуулах</label>
       <button disabled={busy} className="primary-btn w-full justify-center" type="submit">{busy?'Хадгалж байна...':editing?'Өөрчлөлт хадгалах':'Бүтээгдэхүүн нэмэх'}<Check size={16}/></button>
-      </form><div className="admin-table"><h2 className="serif text-2xl mb-5">Бүтээгдэхүүний жагсаалт</h2>{products.map(pl=><div key={pl.id} className="flex gap-3 justify-between items-center border-b border-[#e3e5df] py-3"><div><p className="font-medium text-sm">{pl.name}</p><p className="text-xs text-[#899588]">{money(pl.price)} · {pl.stock} ширхэг</p></div><div className="flex gap-3 text-sm"><button className="text-[#376648] hover:underline" onClick={()=>startEdit(pl)}>Засах</button><button className="text-red-700 hover:underline" onClick={()=>remove(pl)}>Устгах</button></div></div>)}</div></div>}
-    {tab==='orders'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Захиалгын мэдээлэл</h2><table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Хэрэглэгч</th><th>Нийт</th><th>Огноо</th><th>Төлөв</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td>#{o.id.slice(0,8)}</td><td>{o.profiles?.full_name||'Хэрэглэгч'}</td><td>{money(o.total_amount)}</td><td>{new Date(o.created_at).toLocaleDateString('mn-MN')}</td><td>{o.status}</td></tr>)}</tbody></table><h3 className="font-semibold mt-9 mb-4">Сүүлийн захиалгын дүн</h3><div className="flex items-end gap-3 h-44 border-b border-[#d7dbd0]">{latest.map(o=><div key={o.id} title={money(o.total_amount)} className="flex-1 bg-[#94b49a] rounded-t-md" style={{height:`${Math.max(7,Number(o.total_amount)/max*100)}%`}}/>)}</div></div>}
-    {tab==='users'&&<div className="admin-table"><h2 className="serif text-2xl mb-4">Хэрэглэгчид</h2>{users.map(u=><div key={u.id} className="flex justify-between border-b py-3 text-sm"><span>{u.full_name||u.id.slice(0,8)}</span><span className="uppercase text-[#7d9780]">{u.role}</span></div>)}</div>}
-    {tab==='payments'&&<div className="admin-table"><h2 className="serif text-2xl mb-4">Төлбөрийн бүртгэл</h2>{payments.length?payments.map(pm=><div key={pm.id} className="flex justify-between border-b py-3 text-sm"><span>{pm.provider} · {pm.status}</span><strong>{money(pm.amount)}</strong></div>):<p className="text-[#899588]">Төлбөр хараахан бүртгэгдээгүй байна.</p>}</div>}
+      </form><div className="admin-table"><h2 className="serif text-2xl mb-5">Бүтээгдэхүүний жагсаалт</h2>{!visibleProducts.length&&<p className="text-sm text-[#65766b]">Бүтээгдэхүүн олдсонгүй.</p>}{visibleProducts.map(pl=><div key={pl.id} className="flex gap-3 justify-between items-center border-b border-[#e3e5df] py-3"><div><p className="font-medium text-sm">{pl.name}</p><p className="text-xs text-[#899588]">{money(pl.price)} · {pl.stock} ширхэг · {pl.active===false?'Нуугдсан':'Идэвхтэй'}</p></div><div className="flex gap-3 text-sm"><button className="text-[#376648] hover:underline" onClick={()=>startEdit(pl)}>Засах</button><button className="text-red-700 hover:underline" onClick={()=>remove(pl)}>Устгах</button></div></div>)}</div></div>}
+    {tab==='orders'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Захиалгын мэдээлэл</h2>{!visibleOrders.length?<p className="text-sm text-[#65766b]">Захиалга олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Хэрэглэгч</th><th>Нийт</th><th>Огноо</th><th>Төлбөр</th><th>Хүргэлт</th></tr></thead><tbody>{visibleOrders.map(o=><tr key={o.id}><td>#{o.id.slice(0,8)}{isTest(o)&&<span className="block text-xs">Туршилт</span>}</td><td>{o.profiles?.full_name||'Хэрэглэгч'}</td><td>{money(o.total_amount)}</td><td>{new Date(o.created_at).toLocaleDateString('mn-MN')}</td><td>{labels[o.status]||o.status}</td><td>{o.status==='paid'&&!isTest(o)?<select className="input" aria-label="Хүргэлтийн төлөв" disabled={deliveryBusy===o.id} value={o.fulfillment_status||'unfulfilled'} onChange={e=>setDelivery(o,e.target.value)}>{Object.entries(deliveryLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>:isTest(o)?'Хүргэлтгүй':'Төлбөр хүлээж байна'}</td></tr>)}</tbody></table>}</div>}
+    {tab==='users'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Хэрэглэгчид</h2>{!visibleUsers.length?<p className="text-sm">Хэрэглэгч олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Нэр</th><th>Эрх</th><th>Бүртгүүлсэн</th></tr></thead><tbody>{visibleUsers.map(u=><tr key={u.id}><td>{u.full_name||u.id.slice(0,8)}</td><td>{filterLabel[u.role]||u.role}</td><td>{new Date(u.created_at).toLocaleDateString('mn-MN')}</td></tr>)}</tbody></table>}<p className="text-xs mt-4 text-[#65766b]">Хэрэглэгчийн эрхийг зөвхөн Supabase-ийн хамгаалагдсан удирдлагаар өөрчилнө.</p></div>}
+    {tab==='payments'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Төлбөрийн бүртгэл</h2>{!visiblePayments.length?<p className="text-sm">Төлбөр олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Үйлчилгээ</th><th>Дүн</th><th>Төлөв</th><th>Огноо</th></tr></thead><tbody>{visiblePayments.map(pm=><tr key={pm.id}><td>#{pm.order_id?.slice(0,8)||'—'}</td><td>{pm.provider==='qpay'?'QPay':pm.provider}</td><td>{money(pm.amount)}</td><td>{labels[pm.status]||pm.status}</td><td>{new Date(pm.created_at).toLocaleDateString('mn-MN')}</td></tr>)}</tbody></table>}<p className="text-xs mt-4 text-[#65766b]">Төлбөрийн төлөвийг зөвхөн сервер баталгаажуулна.</p></div>}
   </main>
 }
 
