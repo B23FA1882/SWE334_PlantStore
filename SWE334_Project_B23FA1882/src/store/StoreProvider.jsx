@@ -14,6 +14,9 @@ export function StoreProvider({ children }) {
   const [authReady, setAuthReady] = useState(!isConfigured)
   const [loadingProducts, setLoadingProducts] = useState(isConfigured)
   const [dbError, setDbError] = useState('')
+  const [toast,setToast]=useState(null)
+  const notify=useCallback(message=>setToast({message}),[])
+  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),4000);return()=>clearTimeout(timer)},[toast])
 
   const refreshProducts = useCallback(async () => {
     if (!supabase) return
@@ -34,7 +37,7 @@ export function StoreProvider({ children }) {
     setLoadingProducts(false)
   }, [])
 
-  useEffect(() => { refreshProducts() }, [refreshProducts])
+  useEffect(() => { refreshProducts() }, [refreshProducts,profile?.role])
 
   useEffect(() => {
     if (!supabase) return
@@ -60,7 +63,8 @@ export function StoreProvider({ children }) {
   useEffect(() => { localStorage.setItem('greenroom-cart', JSON.stringify(cart)) }, [cart])
 
   const addToCart = (plant, quantity = 1) => {
-    if (plant.stock < 1) return
+    if (plant.stock < 1 || plant.active===false) return
+    notify('Ургамлыг сагсанд нэмлээ.')
     setCart(current => {
       const existing = current.find(i => i.id === plant.id)
       const total = Math.min(plant.stock, (existing?.quantity || 0) + quantity)
@@ -70,7 +74,7 @@ export function StoreProvider({ children }) {
     })
   }
   const changeQty = (id, quantity) => setCart(current => current.map(i => i.id === id ? { ...i, quantity: Math.min(i.stock, Math.max(1, quantity)) } : i))
-  const removeFromCart = id => setCart(current => current.filter(i => i.id !== id))
+  const removeFromCart = id => {setCart(current => current.filter(i => i.id !== id));notify('Сагснаас хаслаа.')}
   const total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0)
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0)
 
@@ -78,7 +82,7 @@ export function StoreProvider({ children }) {
     if (!supabase) throw new Error('Supabase тохируулаагүй байна. Демо өгөгдлөөс бодит захиалга үүсгэхгүй.')
     if (!user) throw new Error('Захиалга хийхийн тулд нэвтэрнэ үү.')
     if (!cart.length || cart.some(i => i.id.startsWith('demo-'))) throw new Error('Бодит бүтээгдэхүүн сонгоно уу.')
-    if (!phone.trim() || !address.trim()) throw new Error('Утас, хаягаа бөглөнө үү.')
+    if (!/^\d{8}$/.test(phone.trim()) || address.trim().length<5) throw new Error('Утасны 8 оронтой дугаар, дэлгэрэнгүй хаягаа зөв бөглөнө үү.')
     const { data, error } = await supabase.rpc('place_order', {
       p_items: cart.map(i => ({ product_id: i.id, quantity: i.quantity })),
       p_phone: phone.trim(),
@@ -86,13 +90,14 @@ export function StoreProvider({ children }) {
     })
     if (error) throw error
     setCart([])
+    notify('Захиалга амжилттай үүслээ. QPay-аар төлнө үү.')
     return data
   }
 
   const value = useMemo(() => ({
     products, categories, cart, user, profile, authReady, loadingProducts, dbError, isConfigured,
-    addToCart, changeQty, removeFromCart, placeOrder, cartCount, total, refreshProducts,
-  }), [products, categories, cart, user, profile, authReady, loadingProducts, dbError, cartCount, total, refreshProducts])
+    addToCart, changeQty, removeFromCart, placeOrder, cartCount, total, refreshProducts, toast, notify, dismissToast:()=>setToast(null),
+  }), [products, categories, cart, user, profile, authReady, loadingProducts, dbError, cartCount, total, refreshProducts, toast, notify])
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 
