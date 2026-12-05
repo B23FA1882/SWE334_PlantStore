@@ -45,6 +45,8 @@ erDiagram
     uuid user_id FK
     text status
     numeric total_amount
+    text fulfillment_status
+    text payment_ref
   }
   ORDER_ITEMS {
     uuid id PK
@@ -70,4 +72,6 @@ erDiagram
   }
 ```
 
-**Authorization**: visitor = anonymous read for active products/categories/tags; user = Auth + own profile/orders/payment read, backend RPC creates orders; admin = database-controlled role and RLS policies for CRUD. Never check `user_metadata` for admin roles. QPay callback and customer-initiated status verification both query the **QPay merchant API** before marking an order paid; browser values and callback parameters alone never grant paid status. QPay invoice credentials remain only in Supabase Secrets.
+**Authorization**: visitor = anonymous read for active products/categories/tags; user = Auth + own profile/orders/payment read, backend RPC creates orders; admin = database-controlled role and RLS policies for CRUD. Never check `user_metadata` for admin roles. QPay callback and customer-initiated status verification both query the **Botxon gateway API** before marking an order paid; browser values and callback parameters alone never grant paid status. QPay invoice credentials remain only in Supabase Secrets.
+
+Defense 2: `orders.fulfillment_status` is separate from the payment `status`. The admin-only RLS UPDATE policy is combined with column-level privileges, allowing authenticated users to update only fulfillment_status, not status, total_amount or payment_ref. Customers can read their own delivery state. Payment transitions remain server-controlled.
