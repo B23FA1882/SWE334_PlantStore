@@ -396,11 +396,12 @@ function Admin() {
   const [query,setQuery]=useState('')
   const [statusFilter,setStatusFilter]=useState('all')
   const [deliveryBusy,setDeliveryBusy]=useState(null)
+  const [paymentBusy,setPaymentBusy]=useState(null)
 
   const loadAdmin=async()=>{
     setAdminLoading(true);setError('')
     const [o,u,pm]=await Promise.all([
-      supabase.from('orders').select('id,total_amount,status,fulfillment_status,created_at,profiles(full_name),order_items(products(slug))').order('created_at',{ascending:false}),
+      supabase.from('orders').select('id,total_amount,status,fulfillment_status,payment_ref,created_at,profiles(full_name),order_items(products(slug))').order('created_at',{ascending:false}),
       supabase.from('profiles').select('id,full_name,role,created_at'),
       supabase.from('payments').select('id,order_id,amount,status,provider,created_at').order('created_at',{ascending:false}),
     ])
@@ -409,6 +410,15 @@ function Admin() {
   }
   useEffect(()=>{loadAdmin()},[])
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(timer)},[notice])
+  const reconcilePayment=async order=>{
+    setPaymentBusy(order.id);setError('')
+    try{
+      const {data,error}=await supabase.functions.invoke('botxon-admin-check',{body:{orderId:order.id}})
+      if(error){let message=error.message;try{message=(await error.context?.json())?.error||message}catch{/* response unavailable */}throw new Error(message)}
+      if(data?.status==='paid'){await loadAdmin();setNotice('Botxon төлбөр баталгаажлаа.')}
+      else setNotice(data?.status==='failed'?'Нэхэмжлэх амжилтгүй байна.':'Төлбөр хараахан баталгаажаагүй байна.')
+    }catch(err){setError(err.message)}finally{setPaymentBusy(null)}
+  }
   const setDelivery=async(order,value)=>{
     if(order.status!=='paid'||!['unfulfilled','preparing','shipped','delivered'].includes(value))return
     setDeliveryBusy(order.id);setError('')
@@ -482,7 +492,7 @@ function Admin() {
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Нийтэд харуулах</label>
       <button disabled={busy} className="primary-btn w-full justify-center" type="submit">{busy?'Хадгалж байна...':editing?'Өөрчлөлт хадгалах':'Бүтээгдэхүүн нэмэх'}<Check size={16}/></button>
       </form><div className="admin-table"><h2 className="serif text-2xl mb-5">Бүтээгдэхүүний жагсаалт</h2>{!visibleProducts.length&&<p className="text-sm text-[#65766b]">Бүтээгдэхүүн олдсонгүй.</p>}{visibleProducts.map(pl=><div key={pl.id} className="flex gap-3 justify-between items-center border-b border-[#e3e5df] py-3"><div><p className="font-medium text-sm">{pl.name}</p><p className="text-xs text-[#899588]">{money(pl.price)} · {pl.stock} ширхэг · {pl.active===false?'Нуугдсан':'Идэвхтэй'}</p></div><div className="flex gap-3 text-sm"><button className="text-[#376648] hover:underline" onClick={()=>startEdit(pl)}>Засах</button><button className="text-red-700 hover:underline" onClick={()=>remove(pl)}>Устгах</button></div></div>)}</div></div>}
-    {tab==='orders'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Захиалгын мэдээлэл</h2>{!visibleOrders.length?<p className="text-sm text-[#65766b]">Захиалга олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Хэрэглэгч</th><th>Нийт</th><th>Огноо</th><th>Төлбөр</th><th>Хүргэлт</th></tr></thead><tbody>{visibleOrders.map(o=><tr key={o.id}><td>#{o.id.slice(0,8)}{isTest(o)&&<span className="block text-xs">Туршилт</span>}</td><td>{o.profiles?.full_name||'Хэрэглэгч'}</td><td>{money(o.total_amount)}</td><td>{new Date(o.created_at).toLocaleDateString('mn-MN')}</td><td>{labels[o.status]||o.status}</td><td>{o.status==='paid'&&!isTest(o)?<select className="input" aria-label="Хүргэлтийн төлөв" disabled={deliveryBusy===o.id} value={o.fulfillment_status||'unfulfilled'} onChange={e=>setDelivery(o,e.target.value)}>{Object.entries(deliveryLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>:isTest(o)?'Хүргэлтгүй':'Төлбөр хүлээж байна'}</td></tr>)}</tbody></table>}</div>}
+    {tab==='orders'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Захиалгын мэдээлэл</h2>{!visibleOrders.length?<p className="text-sm text-[#65766b]">Захиалга олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Хэрэглэгч</th><th>Нийт</th><th>Огноо</th><th>Төлбөр</th><th>Хүргэлт</th></tr></thead><tbody>{visibleOrders.map(o=><tr key={o.id}><td>#{o.id.slice(0,8)}{isTest(o)&&<span className="block text-xs">Туршилт</span>}</td><td>{o.profiles?.full_name||'Хэрэглэгч'}</td><td>{money(o.total_amount)}</td><td>{new Date(o.created_at).toLocaleDateString('mn-MN')}</td><td>{labels[o.status]||o.status}{o.status==='pending'&&o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="block text-[#376648] underline text-xs mt-2" disabled={paymentBusy===o.id} onClick={()=>reconcilePayment(o)}>{paymentBusy===o.id?'Шалгаж байна...':'QPay шалгах'}</button>}</td><td>{o.status==='paid'&&!isTest(o)?<select className="input" aria-label="Хүргэлтийн төлөв" disabled={deliveryBusy===o.id} value={o.fulfillment_status||'unfulfilled'} onChange={e=>setDelivery(o,e.target.value)}>{Object.entries(deliveryLabels).map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>:isTest(o)?'Хүргэлтгүй':'Төлбөр хүлээж байна'}</td></tr>)}</tbody></table>}</div>}
     {tab==='users'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Хэрэглэгчид</h2>{!visibleUsers.length?<p className="text-sm">Хэрэглэгч олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Нэр</th><th>Эрх</th><th>Бүртгүүлсэн</th></tr></thead><tbody>{visibleUsers.map(u=><tr key={u.id}><td>{u.full_name||u.id.slice(0,8)}</td><td>{filterLabel[u.role]||u.role}</td><td>{new Date(u.created_at).toLocaleDateString('mn-MN')}</td></tr>)}</tbody></table>}<p className="text-xs mt-4 text-[#65766b]">Хэрэглэгчийн эрхийг зөвхөн Supabase-ийн хамгаалагдсан удирдлагаар өөрчилнө.</p></div>}
     {tab==='payments'&&<div className="admin-table overflow-x-auto"><h2 className="serif text-2xl mb-4">Төлбөрийн бүртгэл</h2>{!visiblePayments.length?<p className="text-sm">Төлбөр олдсонгүй.</p>:<table className="w-full text-sm text-left"><thead><tr><th>Захиалга</th><th>Үйлчилгээ</th><th>Дүн</th><th>Төлөв</th><th>Огноо</th></tr></thead><tbody>{visiblePayments.map(pm=><tr key={pm.id}><td>#{pm.order_id?.slice(0,8)||'—'}</td><td>{pm.provider==='qpay'?'QPay':pm.provider}</td><td>{money(pm.amount)}</td><td>{labels[pm.status]||pm.status}</td><td>{new Date(pm.created_at).toLocaleDateString('mn-MN')}</td></tr>)}</tbody></table>}<p className="text-xs mt-4 text-[#65766b]">Төлбөрийн төлөвийг зөвхөн сервер баталгаажуулна.</p></div>}
   </main>
