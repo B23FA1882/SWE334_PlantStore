@@ -29,3 +29,6 @@ verify_jwt = false
 
 [functions.botxon-test-order]
 verify_jwt = true
+
+[functions.botxon-admin-check]
+verify_jwt = true
