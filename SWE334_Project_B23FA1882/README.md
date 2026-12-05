@@ -6,9 +6,9 @@ A plant and flower store for modern offices in Mongolia. The UI adapts the **int
 
 ## User roles and screens
 
-- **Guest** — landing page, 12-item shelf, catalog, search by name, category and max price, sorting, pagination and details.
+- **Guest** — landing page, 12-item shelf, catalog, search by name, category, price range and creation date range, sorting, pagination and details.
 - **Customer** — register/login/logout/password reset, persistent cart, order placement and own order history. Order total and stock are calculated/validated server-side by an RPC.
-- **Admin** — products CRUD + file preview/Storage upload, order/user/payment lists, order and revenue stats. Admin role is stored in RLS-protected `profiles.role`, not user-editable metadata.
+- **Admin** — products CRUD + file preview/Storage upload, searchable order/user/payment tables, order/revenue/new-user charts, admin-only delivery update and provider-verified payment reconciliation. Admin role is stored in RLS-protected `profiles.role`, not user-editable metadata.
 - **Payment (Botxon gateway credentials required)** — QR invoice, HMAC webhook and server-side payment verification.
 
 ## 1. Run locally
@@ -36,7 +36,7 @@ The UI starts in **preview mode** without `.env.local`, using 12 local sample pl
    VITE_SUPABASE_URL=https://yourproject.supabase.co
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_yourkey
    ```
-4. In **Authentication > URL Configuration**, set Site URL `http://localhost:5173`, and add `http://localhost:5173/**`, your Vercel address and domain as redirect URLs. Enable email/password in **Providers**. Email confirmations require deliverable SMTP settings.
+4. In **Authentication > URL Configuration**, set Site URL to your verified production HTTPS domain (localhost only during local development). Allow the exact `/auth` and `/reset-password` routes on production and localhost. Enable email/password in **Providers**. Email confirmations require deliverable SMTP settings.
 5. Register one user through the website. Then, in SQL Editor **only**, grant them the admin role:
 
    ```sql
@@ -65,8 +65,8 @@ Botxon sends the webhook only once; the GET invoice status is authoritative.
 The authenticated browser invokes botxon-invoice and botxon-status, with 12-second
 polling while the QR modal is open and a manual status check.
 
-For a new project apply qpay-invoices.sql then botxon-gateway.sql after the original schema;
-deploy botxon-invoice, botxon-status and botxon-webhook with _shared/botxon.ts.
+For a new project apply `supabase/sql/qpay-invoices.sql`, `botxon-gateway.sql`, `cancel-order-service.sql`, `botxon-test-order.sql` and `defense2-fulfillment.sql` after the original schema (in that order);
+deploy botxon-invoice, botxon-status, botxon-webhook and botxon-admin-check with _shared/botxon.ts. Deploy botxon-test-order and cancel-order as well (include the latter's shared QPay helper).
 The two server-only RPCs save invoices and confirm verified payment atomically.
 The payments provider is qpay and the external ID uses botxon:<invoiceId> for idempotency.
 The database guard prevents cancellation or replacement of a Botxon invoice.
@@ -89,7 +89,7 @@ and remains visible to the admin as `cancelled`. The database restores the
 reserved stock exactly once. Paid/completed Checkout sessions cannot be cancelled.
 
 The secured flow is **authenticated customer → cancel-order Edge Function →
-delete unpaid QPay invoice (or expire a legacy Stripe checkout session) → service-role-only cancellation RPC**.
+check that no active Botxon invoice exists (or void a legacy provider session) → service-role-only cancellation RPC**.
 This avoids client-side cancellation of another user's order or resetting a
 paid order. The RPC source is stored at
 `supabase/sql/cancel-order-service.sql`; deploy it to a fresh project via SQL
@@ -119,3 +119,13 @@ Run `npm install && npm run build && npm run lint`. Validate email confirmation,
 Design inspiration: 21st.dev shelf interaction reference supplied for the assignment. Plant illustrations and copy are original coursework adaptations.
 
 **SWE334 Бие даалт 2 (portfolio)** will be developed in a **separate repository and Vercel project**. GREENROOM remains the plant store only; no portfolio page is included in this branch.
+
+## Defense 2: submission and demo checklist (December 21, 2026)
+
+- Public release: review the QPay feature branch, validate the complete flow in a preview, then merge to main. Do not claim deployment until the Vercel production build and custom-domain HTTPS are verified.
+- In Vercel, configure only the two variables in `.env.example`. In Supabase Edge Function Secrets, configure the Botxon key and webhook secret separately. Never expose or commit credentials; rotate any previously exposed keys.
+- Admin sign-in: use a dedicated test account created in Supabase Auth and assign admin via the SQL in section 2. Customer: create a second verified email/password account through Auth and leave its default customer role. Do not put either password in GitHub; give the teacher the test credentials privately, and revoke them after assessment.
+- Demo: sign in as admin, open /orders, create an admin-only 1,000 MNT test order, confirm the amount/recipient in a bank app before paying. A live gateway charge is real, not sandbox. On desktop scan the QR with a phone; mobile opens the installed bank app. Verify `orders.status`, `payments.status`, and `qpay_invoices.status` are all paid; verify the signed webhook independently. No fake paid statuses or payment records. If webhook is absent, polling and admin QPay check are fallback only.
+- Admin analytics exclude internal test orders from sales revenue; test payments remain visible in payment history. Delivery state is independent from payment status. Only an administrator can update delivery of paid orders; authenticated clients cannot update payment status, amount or provider reference.
+- Test negative cases: customer cannot access /admin or other people's orders; guest cannot change products; invalid phone/address and image type/size rejected; empty search results; mobile layout; password reset email; unpaid order cancellation before invoice creation.
+- Presentation: 5 minutes covering the seven required sections, 3 minutes live demo, 2 minutes code questions (payment, RLS, deployment). Submit updated PPT, live custom domain, README with .env.example/deployment instructions, payment test instructions and privately shared admin/customer accounts.
