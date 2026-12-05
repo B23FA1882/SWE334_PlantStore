@@ -138,8 +138,9 @@ function Shop() {
 
 function PlantRoute() {
   const {slug} = useParams()
-  const {products} = useStore()
-  const plant=products.find(p=>p.slug===slug)
+  const {products,loadingProducts} = useStore()
+  const plant=products.find(p=>p.slug===slug&&p.active!==false)
+  if(loadingProducts)return <div className="empty-state page-shell">Ургамлын мэдээлэл ачаалж байна...</div>
   return plant?<main className="page-shell"><Link to="/shop" className="back-link mb-6"><ArrowLeft size={17}/> Бүх ургамал</Link><PlantDetail plant={plant}/></main>:<div className="empty-state page-shell">Ургамал олдсонгүй. <Link to="/shop" className="underline">Дэлгүүр рүү буцах</Link></div>
 }
 
@@ -208,12 +209,12 @@ function Cart() {
       </div>
     </div>:<div className="grid lg:grid-cols-[1.3fr_.7fr] gap-8 items-start">
       <div className="space-y-3">{cart.map(item=><div key={item.id} className="cart-item"><div className="cart-art"><PlantArt plant={item} className="h-full w-full"/></div><div className="flex-1 min-w-0"><p className="font-medium">{item.name}</p><p className="text-sm text-[#8b958b] mt-1">{money(item.price)}</p><div className="flex items-center gap-3 mt-4"><button onClick={()=>changeQty(item.id,item.quantity-1)} aria-label="Тоо хасах"><Minus size={16}/></button><span className="font-semibold text-sm">{item.quantity}</span><button onClick={()=>changeQty(item.id,item.quantity+1)} aria-label="Тоо нэмэх"><Plus size={16}/></button></div></div><div className="flex flex-col items-end justify-between h-full gap-6"><button aria-label="Устгах" onClick={()=>{if(window.confirm('Сагснаас хасах уу?'))removeFromCart(item.id)}}><Trash2 size={17} className="text-[#a5a4a0] hover:text-red-500"/></button><strong className="text-sm">{money(item.price*item.quantity)}</strong></div></div>)}</div>
-      <form className="checkout-panel" onSubmit={checkout}><h2 className="serif text-3xl mb-6">Захиалгын мэдээлэл</h2><label className="form-field">Утасны дугаар<input required maxLength="20" placeholder="99xxxxxx" value={phone} onChange={e=>setPhone(e.target.value)}/></label><label className="form-field mt-4">Хүргэлтийн хаяг<textarea required maxLength="400" placeholder="Дүүрэг, хороо, байр..." rows="3" value={address} onChange={e=>setAddress(e.target.value)}/></label>
+      <form className="checkout-panel" onSubmit={checkout}><h2 className="serif text-3xl mb-6">Захиалгын мэдээлэл</h2><label className="form-field">Утасны дугаар<input required type="tel" inputMode="numeric" pattern="[0-9]{8}" maxLength="8" placeholder="99112233" value={phone} onChange={e=>setPhone(e.target.value)}/></label><label className="form-field mt-4">Хүргэлтийн хаяг<textarea required minLength="5" maxLength="400" placeholder="Дүүрэг, хороо, байр..." rows="3" value={address} onChange={e=>setAddress(e.target.value)}/></label>
         <div className="border-t border-[#e0e4db] flex items-center justify-between mt-6 pt-5"><span>Нийт</span><strong className="text-2xl">{money(total)}</strong></div>
         {!isConfigured&&<p className="text-xs mt-4 text-[#95673a]">Демо горим: захиалга Supabase холбосны дараа ажиллана.</p>}
         {error&&<p className="error-text mt-4" role="alert">{error}</p>}
         <button type="submit" disabled={busy||!isConfigured} className="primary-btn w-full mt-6 justify-center">{busy?'Үүсгэж байна...':user?'Захиалга үүсгэх':'Нэвтэрч захиалах'}<ArrowRight size={17}/></button>
-        <p className="text-xs text-[#8c988d] leading-relaxed mt-4">Захиалга эхлээд “Хүлээгдэж буй” төлөвтэй үүснэ. Зөвхөн баталгаажсан webhook төлбөрийг “Төлөгдсөн” болгоно.</p>
+        <p className="text-xs text-[#8c988d] leading-relaxed mt-4">Захиалга эхлээд “Хүлээгдэж буй” төлөвтэй үүснэ. Зөвхөн Botxon API-аар баталгаажсан төлбөрийг “Төлөгдсөн” болгоно.</p>
       </form>
     </div>}
   </main>
@@ -320,7 +321,7 @@ function Orders() {
         const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId:id}})
         if(!stopped&&!error&&data?.status==='paid'){
           setOrders(items=>items.map(item=>item.id===id?{...item,status:'paid'}:item))
-          setError('');setInvoice(null);return
+          setError('');setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.');return
         }
       }catch{/* manual check remains available */}
       if(!stopped)timer=setTimeout(poll,12000)
@@ -359,7 +360,7 @@ function Orders() {
         <ShoppingBag size={36} aria-hidden="true"/>
         <p>Захиалгын түүх хоосон байна.</p>
       </div>
-    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div>{o.status==='paid'&&<p className="mt-3 text-sm text-[#55715d]">Хүргэлт: {({unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'})[o.fulfillment_status]||'Бэлтгээгүй'}</p>}<div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
+    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div>{o.status==='paid'&&o.address!=='QPay туршилт — хүргэлтгүй'&&<p className="mt-3 text-sm text-[#55715d]">Хүргэлт: {({unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'})[o.fulfillment_status]||'Бэлтгээгүй'}</p>}<div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
     {invoice&&<div className="fixed inset-0 z-50 bg-[#15251b]/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="QPay төлбөр">
       <div className="bg-[#fafaf5] text-[#254b37] w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[94vh] overflow-y-auto">
         <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={closeInvoice} aria-label="Хаах"><X size={20}/></button></div>
@@ -489,8 +490,10 @@ function Admin() {
 
 function NotFound() {return <main className="page-shell empty-state"><Flower2 size={42} className="mx-auto mb-5"/><h1 className="serif text-4xl mb-3">Хуудас олдсонгүй</h1><Link to="/" className="primary-btn w-fit mx-auto mt-4">Нүүр рүү <ArrowRight size={17}/></Link></main>}
 
+function GlobalToast(){const {toast,dismissToast}=useStore();return toast?<div className="greenroom-toast" role="status"><Check size={20}/><span>{toast.message}</span><button aria-label="Хаах" onClick={dismissToast}><X size={16}/></button></div>:null}
+
 export default function App() {
   return <div className="min-h-screen flex flex-col"><Header/><Notice/><div className="flex-1">
     <Routes><Route path="/" element={<Home/>}/><Route path="/shop" element={<Shop/>}/><Route path="/plant/:slug" element={<PlantRoute/>}/><Route path="/auth" element={<Auth/>}/><Route path="/reset-password" element={<ResetPassword/>}/><Route path="/cart" element={<Cart/>}/><Route path="/orders" element={<RequireUser><Orders/></RequireUser>}/><Route path="/admin" element={<RequireUser admin><Admin/></RequireUser>}/><Route path="*" element={<NotFound/>}/></Routes>
-  </div><Footer/></div>
+  </div><Footer/><GlobalToast/></div>
 }
