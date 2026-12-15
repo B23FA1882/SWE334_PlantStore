@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, Flower2, Leaf, Lo
 import { supabase } from './lib/supabase'
 import { demoPlants, money } from './data/demoPlants'
 import { useStore } from './store/storeContext'
+import { dueForReview, hideFailedOrder, useInvoiceReview } from './store/useInvoiceReview'
 import PlantArt from './components/PlantArt'
 import AdminAnalytics from './components/AdminAnalytics'
 import PlantShelf, { PlantDetail } from './components/PlantShelf'
@@ -231,6 +232,7 @@ function RequireUser({children,admin=false}) {
 }
 
 const failedInvoiceMessage = 'Нэхэмжлэх амжилтгүй болсон. Админтай холбогдоно уу.'
+const orderFields = '*, order_items(quantity,unit_price,products(name)), qpay_invoices(invoice_id,created_at)'
 
 function Orders() {
   const {user,profile} = useStore()
@@ -240,6 +242,7 @@ function Orders() {
   const [paying,setPaying]=useState(null)
   const [canceling,setCanceling]=useState(null)
   const [invoice,setInvoice]=useState(null)
+  useInvoiceReview(orders,setOrders,invoice?.orderId)
   const [checking,setChecking]=useState(false)
   const [testBusy,setTestBusy]=useState(false)
   const [notice,setNotice]=useState('')
@@ -258,7 +261,7 @@ function Orders() {
   useEffect(()=>{
     if(!supabase||!user)return
     let alive=true
-    supabase.from('orders').select('*, order_items(quantity,unit_price,products(name))').eq('user_id',user.id).neq('status','cancelled').order('created_at',{ascending:false})
+    supabase.from('orders').select(orderFields).eq('user_id',user.id).neq('status','cancelled').order('created_at',{ascending:false})
       .then(({data,error})=>{if(alive){setOrders(data||[]);setError(error?.message||'');setLoading(false)}})
     return ()=>{alive=false}
   },[user])
@@ -289,8 +292,12 @@ function Orders() {
     try{
       const {data,error}=await supabase.functions.invoke('botxon-test-order',{body:{}})
       if(error||!data?.orderId)throw new Error(error?.message||'Туршилтын захиалга үүссэнгүй.')
-      const {data:row,error:readError}=await supabase.from('orders').select('*, order_items(quantity,unit_price,products(name))').eq('id',data.orderId).single()
+      const {data:row,error:readError}=await supabase.from('orders').select(orderFields).eq('id',data.orderId).single()
       if(readError||!row)throw new Error('Захиалгын жагсаалтаа шинэчилнэ үү.')
+      if(dueForReview(row)){
+        const status=await checkPayment(row.id,{reopen:true})
+        if(status!=='pending')return
+      }
       setOrders(items=>[row,...items.filter(item=>item.id!==row.id)])
       setNotice('1,000₮-ийн туршилтын захиалга бэлэн. QPay-аар төлөх товчийг дараарай.')
     }catch(err){setError(err.message)}
@@ -311,16 +318,28 @@ function Orders() {
         try{const details=await error.context?.json();message=details?.error||message}catch{/* provider response may be unavailable */}
         throw new Error(message)
       }
-      if(data?.status==='failed'){setError(failedInvoiceMessage);return}
+      if(data?.status==='failed'){reportFailedInvoice(order.id);return}
       if(!data?.invoice_id)throw new Error('QPay нэхэмжлэх үүссэнгүй.')
-      setInvoice({orderId:order.id,...data});setOrders(items=>items.map(item=>item.id===order.id?{...item,payment_ref:'botxon:'+data.invoice_id}:item))
+      setInvoice({orderId:order.id,...data})
+      const payment_ref='botxon:'+data.invoice_id
+      setOrders(items=>items.map(item=>item.id===order.id?{...item,payment_ref}:item))
+      if(!order.qpay_invoices){
+        const {data:invoiceRow}=await supabase.from('qpay_invoices').select('invoice_id,created_at').eq('order_id',order.id).maybeSingle()
+        if(invoiceRow)setOrders(items=>items.map(item=>item.id===order.id?{...item,qpay_invoices:invoiceRow}:item))
+      }
     }catch(err){
       setError('QPay төлбөр: '+err.message)
-      const {data:latest}=await supabase.from('orders').select('payment_ref,status').eq('id',order.id).maybeSingle()
+      const {data:latest}=await supabase.from('orders').select('payment_ref,status,qpay_invoices(invoice_id,created_at)').eq('id',order.id).maybeSingle()
       if(latest)setOrders(items=>items.map(item=>item.id===order.id?{...item,...latest}:item))
     }
     finally{setPaying(null)}
   }
+  const reportFailedInvoice=useCallback(orderId=>{
+    const now=Date.now()
+    setOrders(items=>hideFailedOrder(items,orderId,now))
+    setInvoice(current=>current?.orderId===orderId?null:current)
+    setError(failedInvoiceMessage)
+  },[])
   useEffect(()=>{
     if(!invoice?.orderId)return
     const id=invoice.orderId
@@ -331,7 +350,7 @@ function Orders() {
       try{
         const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId:id}})
         if(!stopped&&!error&&data?.status==='failed'){
-          setInvoice(null);setError(failedInvoiceMessage);return
+          reportFailedInvoice(id);return
         }
         if(!stopped&&!error&&data?.status==='paid'){
           setOrders(items=>items.map(item=>item.id===id?{...item,status:'paid'}:item))
@@ -346,7 +365,7 @@ function Orders() {
     window.addEventListener('pageshow',onReturn)
     document.addEventListener('visibilitychange',onReturn)
     return ()=>{stopped=true;clearTimeout(timer);window.removeEventListener('focus',onReturn);window.removeEventListener('pageshow',onReturn);document.removeEventListener('visibilitychange',onReturn)}
-  },[invoice?.orderId])
+  },[invoice?.orderId,reportFailedInvoice])
   const checkPayment=async(orderId,{reopen=false}={})=>{
     if(!orderId)return
     setChecking(true);setError('');setNotice('')
@@ -361,8 +380,7 @@ function Orders() {
         setOrders(items=>items.map(item=>item.id===orderId?{...item,status:'paid'}:item))
         setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.')
       }else if(data?.status==='failed'){
-        setInvoice(current=>current?.orderId===orderId?null:current)
-        setError(failedInvoiceMessage)
+        reportFailedInvoice(orderId)
       }else if(reopen&&data?.status==='pending')return 'pending'
       else setError('QPay төлбөр хараахан баталгаажаагүй байна. Төлбөр хийсний дараа дахин шалгана уу.')
     }catch(err){setError('QPay шалгалт: '+err.message)}
