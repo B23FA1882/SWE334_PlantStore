@@ -388,10 +388,25 @@ function Orders() {
     finally{setChecking(false)}
   }
 
+  const hideOrder=async order=>{
+    setCanceling(order.id);setError('');setNotice('')
+    try{
+      const {data,error}=await supabase.rpc('hide_pending_botxon_order',{p_order_id:order.id})
+      if(error||data!==true){
+        setError('Захиалгыг хасаж чадсангүй. Төлбөрийн төлөвийг дахин шалгана уу.')
+        return
+      }
+      setOrders(items=>items.filter(item=>item.id!==order.id||item.status!=='pending'))
+      setNotice('Захиалгыг жагсаалтаас хаслаа. Банкны нэхэмжлэхийг цуцлаагүй.')
+    }catch{
+      setError('Захиалгыг хасаж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.')
+    }finally{setCanceling(null)}
+  }
+
   return <main className="page-shell"><div className="section-heading"><p className="eyebrow">МИНИЙ БҮРТГЭЛ</p><h1 className="serif">Миний захиалгууд</h1><p>Сайн байна уу, {profile?.full_name || user.email}</p><button className="secondary-btn mt-5" onClick={signOut}><LogIn size={17}/> Гарах</button></div>
     {notice&&<p className="mb-6 rounded-xl bg-[#e6efe3] p-4 text-sm" role="status">{notice}</p>}
     {error&&<p className="error-text mb-6" role="alert">{error}</p>}
-    {profile?.role==='admin'&&<div className="order-card mb-6"><p className="eyebrow">ЗӨВХӨН АДМИН</p><h2 className="text-xl font-semibold mt-2">QPay төлбөрийн туршилт — 1,000₮</h2><p className="text-sm mt-2 text-[#748274]">Бараа хүргэхгүй. Банкны апп-аар зөвшөөрвөл бодит мөнгө шилжинэ.</p><button className="primary-btn mt-4" disabled={testBusy} onClick={createTestOrder}>{testBusy?'Үүсгэж байна...':'1,000₮ туршилтын захиалга үүсгэх'}<ArrowRight size={17}/></button></div>}
+    {profile?.role==='admin'&&<div className="order-card mb-6"><p className="eyebrow">ЗӨВХӨН АДМИН</p><h2 className="text-xl font-semibold mt-2">QPay төлбөрийн туршилт — 1,000₮</h2><p className="text-sm mt-2 text-[#748274]">Бараа хүргэхгүй. Банкны апп-аар зөвшөөрвөл бодит мөнгө шилжинэ.</p><button className="primary-btn mt-4" disabled={testBusy||Boolean(canceling)} onClick={createTestOrder}>{testBusy?'Үүсгэж байна...':'1,000₮ туршилтын захиалга үүсгэх'}<ArrowRight size={17}/></button></div>}
     {loading?<div className="empty-state">Захиалга ачаалж байна...</div>:!orders.length?<div className="space-y-4">
       <div className="flex justify-end">
         <Link to="/shop" className="primary-btn">Ургамал сонгох <ArrowRight size={17}/></Link>
@@ -400,7 +415,11 @@ function Orders() {
         <ShoppingBag size={36} aria-hidden="true"/>
         <p>Захиалгын түүх хоосон байна.</p>
       </div>
-    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div>{o.status==='paid'&&o.address!=='QPay туршилт — хүргэлтгүй'&&<p className="mt-3 text-sm text-[#55715d]">Хүргэлт: {({unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'})[o.fulfillment_status]||'Бэлтгээгүй'}</p>}<div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>{o.status==='pending'&&<div className="flex flex-wrap gap-3 mt-5"><button disabled={paying===o.id||canceling===o.id} className="primary-btn" onClick={()=>pay(o)}>{paying===o.id?'Шилжүүлж байна...':o.payment_ref?.startsWith('botxon:')?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/></button><button disabled={paying===o.id||canceling===o.id||o.payment_ref?.startsWith('botxon:')} title={o.payment_ref?.startsWith('botxon:')?'Идэвхтэй QR-г Botxon хүчингүй болгоогүй байна.':undefined} className="secondary-btn" onClick={()=>cancelOrder(o)}><Trash2 size={17}/>{canceling===o.id?'Цуцалж байна...':'Захиалга цуцлах'}</button>{o.payment_ref?.startsWith('botxon:')&&o.payment_ref!=='botxon:creating'&&<button className="secondary-btn" disabled={checking||paying===o.id} onClick={()=>checkPayment(o.id)}>Төлбөр шалгах <Check size={17}/></button>}{o.payment_ref?.startsWith('botxon:')&&<p className="w-full text-xs text-[#748274]">Нэхэмжлэх үүссэн тул шууд цуцлах боломжгүй. QR-г дахин нээж төлөх эсвэл Botxon-оор нэхэмжлэх хүчингүй болгуулах шаардлагатай.</p>}</div>}</article>)}</div>}
+    </div>:<div className="space-y-5">{orders.map(o=><article className="order-card" key={o.id}><div className="flex flex-wrap gap-4 justify-between items-start"><div><p className="text-xs text-[#92a093]">#{o.id.slice(0,8)} · {new Date(o.created_at).toLocaleDateString('mn-MN')}</p><h3 className="text-xl font-semibold mt-2">{money(o.total_amount)}</h3></div><span className={o.status==='paid'?'status-paid':'status-pending'}>{o.status==='paid'?'Төлөгдсөн':o.status==='cancelled'?'Цуцлагдсан':'Хүлээгдэж буй'}</span></div>{o.status==='paid'&&o.address!=='QPay туршилт — хүргэлтгүй'&&<p className="mt-3 text-sm text-[#55715d]">Хүргэлт: {({unfulfilled:'Бэлтгээгүй',preparing:'Бэлтгэж буй',shipped:'Хүргэлтэд гарсан',delivered:'Хүргэгдсэн'})[o.fulfillment_status]||'Бэлтгээгүй'}</p>}<div className="mt-4 text-sm text-[#748274] space-y-1">{o.order_items?.map((i,j)=><p key={j}>{i.products?.name || 'Ургамал'} × {i.quantity} · {money(i.unit_price)}</p>)}</div>
+      {o.status==='pending'&&<PendingOrderActions order={o} paying={paying} checking={checking}
+        canceling={canceling} testBusy={testBusy} pay={pay} cancelOrder={cancelOrder}
+        hideOrder={hideOrder} checkPayment={checkPayment}/>}
+    </article>)}</div>}
     {invoice&&<div className="fixed inset-0 z-50 bg-[#15251b]/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="QPay төлбөр">
       <div className="bg-[#fafaf5] text-[#254b37] w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl max-h-[94vh] overflow-y-auto">
         <div className="flex justify-between gap-4 items-center"><div><p className="eyebrow">QPay ТӨЛБӨР</p><h2 className="serif text-3xl mt-2">QR кодоор төлөх</h2></div><button className="rounded-full border border-[#d6e1d1] p-2" onClick={closeInvoice} aria-label="Хаах"><X size={20}/></button></div>
@@ -559,6 +578,29 @@ export default function App() {
   return <div className="min-h-screen flex flex-col"><Header/><Notice/><div className="flex-1">
     <Routes><Route path="/" element={<Home/>}/><Route path="/shop" element={<Shop/>}/><Route path="/plant/:slug" element={<PlantRoute/>}/><Route path="/auth" element={<Auth/>}/><Route path="/reset-password" element={<ResetPassword/>}/><Route path="/cart" element={<Cart/>}/><Route path="/orders" element={<RequireUser><Orders/></RequireUser>}/><Route path="/admin" element={<RequireUser admin><Admin/></RequireUser>}/><Route path="*" element={<NotFound/>}/></Routes>
   </div><Footer/><GlobalToast/></div>
+}
+
+function PendingOrderActions({ order, paying, checking, canceling, testBusy, pay, cancelOrder, hideOrder, checkPayment }) {
+  const creating = order.payment_ref === 'botxon:creating'
+  const hasInvoice = order.payment_ref?.startsWith('botxon:') && !creating
+  const busy = Boolean(paying || canceling || checking || testBusy || creating)
+
+  return <div className="flex flex-wrap gap-3 mt-5">
+    <button disabled={busy} className="primary-btn" onClick={()=>pay(order)}>
+      {paying===order.id?'Шилжүүлж байна...':hasInvoice?'QR дахин нээх':'QPay-аар төлөх'}<ArrowRight size={17}/>
+    </button>
+    {hasInvoice ? <>
+      <button disabled={busy} className="secondary-btn" onClick={()=>hideOrder(order)}>
+        <Trash2 size={17}/>{canceling===order.id?'Хасаж байна...':'Жагсаалтаас хасах'}
+      </button>
+      <button className="secondary-btn" disabled={busy} onClick={()=>checkPayment(order.id)}>
+        Төлбөр шалгах <Check size={17}/>
+      </button>
+      <p className="w-full text-xs text-[#748274]">Жагсаалтаас хассан ч банкны нэхэмжлэх цуцлагдахгүй. Төлбөр батлагдвал захиалга дахин харагдана.</p>
+    </> : <button disabled={busy} className="secondary-btn" onClick={()=>cancelOrder(order)}>
+      <Trash2 size={17}/>{canceling===order.id?'Цуцалж байна...':'Захиалга цуцлах'}
+    </button>}
+  </div>
 }
 
 function customerOrders(userId) {

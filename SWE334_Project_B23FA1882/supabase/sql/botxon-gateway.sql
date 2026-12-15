@@ -61,3 +61,39 @@ end;
 $$;
 revoke all on function public.confirm_botxon_payment_service(uuid,text,numeric) from public,anon,authenticated;
 grant execute on function public.confirm_botxon_payment_service(uuid,text,numeric) to service_role;
+
+-- Only hide an unpaid, linked Botxon invoice in its owner's order history.
+-- The provider reference, inventory, order status and audit rows stay intact.
+alter table public.orders add column if not exists customer_hidden_at timestamptz;
+
+create or replace function app_private.hide_pending_botxon_order(p_order_id uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  update public.orders o set customer_hidden_at = now()
+    where o.id = p_order_id
+      and o.user_id = (select auth.uid())
+      and o.status = 'pending'
+      and o.customer_hidden_at is null
+      and o.payment_ref <> 'botxon:creating'
+      and exists (
+        select 1 from public.qpay_invoices q
+        where q.order_id = o.id and q.status = 'pending'
+          and o.payment_ref = 'botxon:' || q.invoice_id
+      )
+      and not exists (
+        select 1 from public.payments p
+        where p.order_id = o.id or p.external_id = o.payment_ref
+      );
+  return found;
+end;
+$$;
+revoke all on function app_private.hide_pending_botxon_order(uuid) from public, anon, authenticated;
+grant execute on function app_private.hide_pending_botxon_order(uuid) to authenticated;
+
+-- The Data API exposes the invoker only. The owner check runs inside the private function.
+create or replace function public.hide_pending_botxon_order(p_order_id uuid)
+returns boolean language sql security invoker set search_path = '' as $$
+  select app_private.hide_pending_botxon_order(p_order_id);
+$$;
+revoke all on function public.hide_pending_botxon_order(uuid) from public, anon, authenticated;
+grant execute on function public.hide_pending_botxon_order(uuid) to authenticated;
