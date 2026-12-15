@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, Flower2, Leaf, LogIn, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sprout, Trash2, UserRound, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { demoPlants, money } from './data/demoPlants'
@@ -20,10 +20,10 @@ function Header() {
         <span className="font-semibold tracking-[.18em] text-base sm:text-lg">GREENROOM<span className="text-[#99a58e]">.</span></span>
       </Link>
       <nav className="hidden md:flex gap-9 text-sm font-medium text-[#68736a]">
-        <NavLink to="/" end className={({isActive})=>isActive?'nav-active':'hover:text-[#234a36]'}>Нүүр</NavLink>
-        <NavLink to="/shop" className={({isActive})=>isActive?'nav-active':'hover:text-[#234a36]'}>Ургамлууд</NavLink>
-        <a href="/#about" className="hover:text-[#234a36]">Бидний тухай</a>
-        {profile?.role==='admin' && <NavLink to="/admin" className={({isActive})=>isActive?'nav-active':'hover:text-[#234a36]'}>Админ</NavLink>}
+        <HeaderLink to="/">Нүүр</HeaderLink>
+        <HeaderLink to="/shop">Ургамлууд</HeaderLink>
+        <HeaderLink to="/#about">Бидний тухай</HeaderLink>
+        {profile?.role==='admin' && <HeaderLink to="/admin">Админ</HeaderLink>}
       </nav>
       <div className="flex items-center gap-2 sm:gap-4">
         <Link to={user?'/orders':'/auth'} aria-label="Миний бүртгэл" className="header-icon"><UserRound size={20} strokeWidth={1.6}/></Link>
@@ -32,7 +32,7 @@ function Header() {
       </div>
     </div>
     {mobileOpen && <nav className="mobile-nav" onClick={()=>setMobileOpen(false)}>
-      <Link to="/">Нүүр</Link><Link to="/shop">Ургамлууд</Link><a href="/#about">Бидний тухай</a><Link to="/cart">Сагс</Link><Link to={user?'/orders':'/auth'}>Миний бүртгэл</Link>{profile?.role==='admin'&&<Link to="/admin">Админ</Link>}
+      <HeaderLink mobile to="/">Нүүр</HeaderLink><HeaderLink mobile to="/shop">Ургамлууд</HeaderLink><HeaderLink mobile to="/#about">Бидний тухай</HeaderLink><Link to="/cart">Сагс</Link><Link to={user?'/orders':'/auth'}>Миний бүртгэл</Link>{profile?.role==='admin'&&<HeaderLink mobile to="/admin">Админ</HeaderLink>}
     </nav>}
   </header>
 }
@@ -67,7 +67,7 @@ function Home() {
           <p className="eyebrow tracking-[.28em] flex justify-center items-center gap-2"><Leaf size={15}/> ОФФИСЫН УРГАМАЛ · УЛААНБААТАР</p>
           <h1 className="serif text-[clamp(54px,8.4vw,118px)] leading-[.95] tracking-[-.046em] mt-6 text-[#254b37]">Bring nature <em className="font-normal">inside.</em></h1>
           <p className="mt-7 text-[#6c786d] text-base md:text-lg max-w-[550px] mx-auto leading-relaxed">Ажлын ширээнээс оффисын булан хүртэл — өдөр бүрийг илүү ногоон, тайван, бүтээлч болгох ургамлууд.</p>
-          <div className="mt-9 flex justify-center gap-3 flex-wrap"><Link className="primary-btn" to="/shop">Ургамлууд үзэх <ArrowRight size={18}/></Link><a href="#collection" className="secondary-btn">Тавиуртай танилцах <ChevronDown size={17}/></a></div>
+          <div className="mt-9 flex justify-center gap-3 flex-wrap"><Link className="primary-btn" to="/shop">Ургамлууд үзэх <ArrowRight size={18}/></Link><Link to="/#collection" className="secondary-btn">Тавиуртай танилцах <ChevronDown size={17}/></Link></div>
         </div>
         <div className="flex items-center justify-center gap-7 sm:gap-12 mt-16 text-[#9ba596] uppercase text-[10px] sm:text-xs tracking-[.19em]"><span>Ногоон орчин</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Амар сонголт</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Оффист зориулав</span></div>
       </div>
@@ -555,7 +555,32 @@ function NotFound() {return <main className="page-shell empty-state"><Flower2 si
 function GlobalToast(){const {toast,dismissToast}=useStore();return toast?<div className="greenroom-toast" role="status"><Check size={20}/><span>{toast.message}</span><button aria-label="Хаах" onClick={dismissToast}><X size={16}/></button></div>:null}
 
 export default function App() {
+  useHeaderScroll()
   return <div className="min-h-screen flex flex-col"><Header/><Notice/><div className="flex-1">
     <Routes><Route path="/" element={<Home/>}/><Route path="/shop" element={<Shop/>}/><Route path="/plant/:slug" element={<PlantRoute/>}/><Route path="/auth" element={<Auth/>}/><Route path="/reset-password" element={<ResetPassword/>}/><Route path="/cart" element={<Cart/>}/><Route path="/orders" element={<RequireUser><Orders/></RequireUser>}/><Route path="/admin" element={<RequireUser admin><Admin/></RequireUser>}/><Route path="*" element={<NotFound/>}/></Routes>
   </div><Footer/><GlobalToast/></div>
+}
+
+function HeaderLink({ to, mobile, children }) {
+  const { pathname, hash } = useLocation()
+  const current = pathname === '/' && hash === '#about' ? '/#about' : pathname
+  const active = current === to
+  const className = mobile ? undefined : active ? 'nav-active' : 'hover:text-[#234a36]'
+  return <Link to={to} className={className} aria-current={active ? 'page' : undefined}>{children}</Link>
+}
+
+function useHeaderScroll() {
+  const location = useLocation()
+  const { loadingProducts } = useStore()
+  const { pathname, hash } = location
+  // The shelf above About may change height when the catalog finishes loading.
+  const loadingShelf = pathname === '/' && hash === '#about' && loadingProducts
+
+  useLayoutEffect(() => {
+    if (pathname === '/' && (hash === '#about' || hash === '#collection')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+    } else if (!hash && ['/', '/shop', '/admin'].includes(pathname)) {
+      window.scrollTo(0, 0)
+    }
+  }, [location, pathname, hash, loadingShelf])
 }
