@@ -30,7 +30,7 @@ function Header() {
       </div>
     </div>
     {mobileOpen && <nav className="mobile-nav" onClick={()=>setMobileOpen(false)}>
-      <Link to="/">Нүүр</Link><Link to="/shop">Ургамлууд</Link><Link to="/cart">Сагс</Link><Link to={user?'/orders':'/auth'}>Миний бүртгэл</Link>{profile?.role==='admin'&&<Link to="/admin">Админ</Link>}
+      <Link to="/">Нүүр</Link><Link to="/shop">Ургамлууд</Link><a href="/#about">Бидний тухай</a><Link to="/cart">Сагс</Link><Link to={user?'/orders':'/auth'}>Миний бүртгэл</Link>{profile?.role==='admin'&&<Link to="/admin">Админ</Link>}
     </nav>}
   </header>
 }
@@ -78,8 +78,12 @@ function Home() {
       {loadingProducts && <p className="text-center text-sm text-[#8d9889] pb-8">Ургамлуудыг ачаалж байна...</p>}
       <PlantShelf plants={products.filter(p=>p.active!==false).slice(0,12)}/>
     </section>
-    <section id="about" className="mx-auto max-w-[1180px] mt-20 px-6"><div className="about-panel">
-      <div className="relative"><p className="eyebrow text-[#b7c9b2]">ИЛҮҮ НОГООН ОРЧИН</p><h2 className="serif text-4xl md:text-6xl leading-tight mt-5">Ногоон орчин <em>шинэ санаа</em> төрүүлнэ.</h2><p className="text-[#ceddd0] max-w-md mt-5 leading-relaxed">Оффисын орон зайгаа өөрчлөхөд их зүйл хэрэггүй. Зөв сонгосон ганц ургамлаас бүх зүйл эхэлнэ.</p><Link to="/shop" className="inline-flex items-center gap-2 bg-[#f4f4e9] text-[#31553c] rounded-full px-6 py-3 mt-7 text-sm font-semibold">Ургамлаа сонгох <ArrowRight size={17}/></Link></div>
+    <section id="about" className="mx-auto max-w-[1180px] mt-20 px-6 scroll-mt-28"><div className="about-panel">
+      <div className="relative"><p className="eyebrow" style={{color:"#d3e3ce"}}>02 / БИДНИЙ ТУХАЙ</p><h2 className="serif text-4xl md:text-6xl leading-tight mt-5">Ногоон орчин <em>шинэ санаа</em> төрүүлнэ.</h2><div className="text-[#e3eee1] max-w-xl mt-5 leading-relaxed space-y-4">
+      <p>GREENROOM бол оффис болон гэрийн орчинд тохирох ургамал, цэцгийг нэг дороос сонгох цахим дэлгүүр юм. Бид өдөр тутмын орон зайг илүү таатай, ногоон болгох энгийн сонголтыг санал болгодог.</p>
+      <p>Ургамал бүрийн гэрэл, усалгаа, арчилгааны мэдээлэлтэй танилцаж, өөрийн орчин болон боломжид тохирох ургамлаа сонгоорой. Интерактив тавиураар аялж, үнэ болон ангиллаар шүүн, хүссэн бүтээгдэхүүнээ захиалах боломжтой.</p>
+      <p>Захиалгаа онлайнаар үүсгэж, QPay QR эсвэл гар утасны банкны апп ашиглан төлөх, захиалгын явцаа нэг дороос хянах шийдлийг бүрдүүлсэн.</p>
+      </div><div className="grid sm:grid-cols-3 gap-2 mt-6 text-xs text-[#e3eee1]">{[{icon:Leaf,label:'Нямбай сонголт'},{icon:Sprout,label:'Арчилгааны мэдээлэл'},{icon:ShoppingBag,label:'Хялбар захиалга'}].map(({icon:Icon,label})=><div key={label} className="flex items-center gap-2 rounded-xl border border-white/20 p-3"><Icon size={18}/><span>{label}</span></div>)}</div><Link to="/shop" className="inline-flex items-center gap-2 bg-[#f4f4e9] text-[#31553c] rounded-full px-6 py-3 mt-7 text-sm font-semibold">Ургамлаа сонгох <ArrowRight size={17}/></Link></div>
       <div className="flex justify-center items-end"><PlantArt plant={demoPlants[0]} className="w-60 h-[270px] sm:w-[310px] sm:h-[340px] drop-shadow-2xl"/></div>
     </div></section>
   </>
@@ -249,7 +253,7 @@ function Orders() {
   const paymentLinks = (invoice?.urls || []).filter(item=>{
     try {
       const url=new URL(item.link)
-      return isMobile || url.protocol==='https:'
+      return url.protocol==='https:' || (isMobile && /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) && !['http:','javascript:','data:','file:','blob:','vbscript:','intent:','tel:','sms:','mailto:'].includes(url.protocol))
     } catch { return false }
   })
   useEffect(()=>{
@@ -315,19 +319,25 @@ function Orders() {
   useEffect(()=>{
     if(!invoice?.orderId)return
     const id=invoice.orderId
-    let stopped=false,timer
+    let stopped=false,timer,inFlight=false
     const poll=async()=>{
+      if(stopped||inFlight)return
+      clearTimeout(timer);inFlight=true
       try{
         const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId:id}})
         if(!stopped&&!error&&data?.status==='paid'){
           setOrders(items=>items.map(item=>item.id===id?{...item,status:'paid'}:item))
           setError('');setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.');return
         }
-      }catch{/* manual check remains available */}
+      }catch{/* manual check remains available */}finally{inFlight=false}
       if(!stopped)timer=setTimeout(poll,12000)
     }
+    const onReturn=()=>{if(document.visibilityState==='visible')void poll()}
     timer=setTimeout(poll,12000)
-    return ()=>{stopped=true;clearTimeout(timer)}
+    window.addEventListener('focus',onReturn)
+    window.addEventListener('pageshow',onReturn)
+    document.addEventListener('visibilitychange',onReturn)
+    return ()=>{stopped=true;clearTimeout(timer);window.removeEventListener('focus',onReturn);window.removeEventListener('pageshow',onReturn);document.removeEventListener('visibilitychange',onReturn)}
   },[invoice?.orderId])
   const checkPayment=async(orderId)=>{
     if(!orderId)return
@@ -367,9 +377,9 @@ function Orders() {
         <p className="mt-4 text-sm text-[#65766b]">{isMobile?'Банкны апп сонгох эсвэл QR кодыг өөр төхөөрөмжөөр уншуулна уу.':'Гар утасныхаа банкны аппын QR уншигчаар доорх кодыг уншуулна уу. Компьютер дээр банкны гар утасны апп нээгдэхгүй.'} Төлбөрийг автоматаар шалгана. Энэ нь бодит төлбөр байж болно.</p>
         {invoice.qr_image?<img className="mx-auto my-5 w-60 h-60 object-contain rounded-2xl bg-white p-3" alt="QPay төлбөрийн QR код" src={invoice.qr_image.startsWith('data:image/')?invoice.qr_image:`data:image/png;base64,${invoice.qr_image}`}/>:<p className="my-7 text-center text-sm text-[#8e7456]">QR зураг буцаагдаагүй. {paymentLinks.length?'Доорх холбоосыг ашиглана уу.':'Гар утаснаасаа сайтаа нээх эсвэл админтай холбогдоно уу.'}</p>}
         <div className="text-center font-semibold text-2xl">{money(invoice.amount)}</div>
-        {paymentLinks.length>0&&<div className="mt-5"><p className="text-center text-xs text-[#65766b] mb-3">{isMobile?'Банкны апп-аар төлөх (апп суулгасан байх шаардлагатай)':'Веб төлбөрийн холбоос'}</p><div className="flex flex-wrap gap-2 justify-center">{paymentLinks.map((link,i)=><a key={i} href={link.link} target={link.link.startsWith('https:')&&!isMobile?'_blank':undefined} rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div></div>}
+        {paymentLinks.length>0&&<div className="mt-5"><p className="text-center text-xs text-[#65766b] mb-3">{isMobile?'Банкны апп-аар төлөх (апп суулгасан байх шаардлагатай)':'Веб төлбөрийн холбоос'}</p><div className="flex flex-wrap gap-2 justify-center">{paymentLinks.map((link,i)=><a key={i} href={link.link} target={isMobile?'_self':'_blank'} rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div></div>}
         {!isMobile&&<p className="mt-5 rounded-xl bg-[#e6efe3] p-3 text-center text-sm text-[#254b37]">Банкны аппын товчнууд зөвхөн гар утсан дээр харагдана. QR уншуулж төлсний дараа доорх товчийг дарна уу.</p>}
-        {isMobile&&<p className="mt-4 text-center text-xs text-[#65766b]">Апп нээгдэхгүй бол QR ашиглах эсвэл тухайн банкны апп суулгасан эсэхээ шалгана уу. Төлсний дараа энэ хуудас руу буцаж ирнэ.</p>}
+        {isMobile&&<p className="mt-4 text-center text-xs text-[#65766b]">Банкны апп суулгасан байх шаардлагатай. Safari эсвэл Chrome-оор сайтаа нээгээрэй. Төлсний дараа GREENROOM руу буцаж ирэхэд төлбөрийг автоматаар шалгана. Апп нээгдэхгүй бол өөр банк сонгох эсвэл QR код ашиглана уу.</p>}
         {error&&<p className="error-text mt-4" role="alert">{error}</p>}
         <button className="primary-btn w-full justify-center mt-6" disabled={checking} onClick={()=>checkPayment(invoice.orderId)}>{checking?'Шалгаж байна...':'Төлбөр шалгах'} <Check size={17}/></button>
         <button className="w-full mt-4 text-sm underline" onClick={closeInvoice}>QR хаах — дараа төлөх</button>
