@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, Flower2, Leaf, LogIn, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sprout, Trash2, UserRound, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -413,10 +413,10 @@ function Admin() {
   const [deliveryBusy,setDeliveryBusy]=useState(null)
   const [paymentBusy,setPaymentBusy]=useState(null)
 
-  const applyAdminResults=([o,u,pm])=>{
+  const applyAdminResults=useCallback(([o,u,pm])=>{
     if(o.error||u.error||pm.error){setError('Админы өгөгдлийг бүрэн татаж чадсангүй. Дахин шинэчилнэ үү.');setAdminLoading(false);return}
     setOrders(o.data||[]);setUsers(u.data||[]);setPayments(pm.data||[]);setAdminLoading(false)
-  }
+  },[])
   const loadAdmin=async()=>{
     setAdminLoading(true);setError('')
     try{applyAdminResults(await fetchAdminData())}
@@ -427,7 +427,7 @@ function Admin() {
     fetchAdminData().then(results=>{if(active)applyAdminResults(results)})
       .catch(()=>{if(active){setError('Админы өгөгдлийг татаж чадсангүй.');setAdminLoading(false)}})
     return ()=>{active=false}
-  },[])
+  },[applyAdminResults])
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(timer)},[notice])
   const reconcilePayment=async order=>{
     setPaymentBusy(order.id);setError('')
