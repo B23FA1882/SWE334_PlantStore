@@ -7,6 +7,7 @@ import { useStore } from './store/storeContext'
 import { dueForReview, hideFailedOrder, useInvoiceReview } from './store/useInvoiceReview'
 import PlantArt from './components/PlantArt'
 import AdminAnalytics from './components/AdminAnalytics'
+import PaymentLinks from './components/PaymentLinks'
 import PlantShelf, { PlantDetail } from './components/PlantShelf'
 
 function Header() {
@@ -406,7 +407,7 @@ function Orders() {
         <p className="mt-4 text-sm text-[#65766b]">{isMobile?'Банкны апп сонгох эсвэл QR кодыг өөр төхөөрөмжөөр уншуулна уу.':'Гар утасныхаа банкны аппын QR уншигчаар доорх кодыг уншуулна уу. Компьютер дээр банкны гар утасны апп нээгдэхгүй.'} Төлбөрийг автоматаар шалгана. Энэ нь бодит төлбөр байж болно.</p>
         {invoice.qr_image?<img className="mx-auto my-5 w-60 h-60 object-contain rounded-2xl bg-white p-3" alt="QPay төлбөрийн QR код" src={invoice.qr_image.startsWith('data:image/')?invoice.qr_image:`data:image/png;base64,${invoice.qr_image}`}/>:<p className="my-7 text-center text-sm text-[#8e7456]">QR зураг буцаагдаагүй. {paymentLinks.length?'Доорх холбоосыг ашиглана уу.':'Гар утаснаасаа сайтаа нээх эсвэл админтай холбогдоно уу.'}</p>}
         <div className="text-center font-semibold text-2xl">{money(invoice.amount)}</div>
-        {paymentLinks.length>0&&<div className="mt-5"><p className="text-center text-xs text-[#65766b] mb-3">{isMobile?'Банкны апп-аар төлөх (апп суулгасан байх шаардлагатай)':'Веб төлбөрийн холбоос'}</p><div className="flex flex-wrap gap-2 justify-center">{paymentLinks.map((link,i)=><a key={i} href={link.link} target={isMobile?'_self':'_blank'} rel="noopener noreferrer" className="secondary-btn text-xs">{link.name||'Банкны апп'} <ArrowRight size={14}/></a>)}</div></div>}
+        {paymentLinks.length>0&&<PaymentLinks key={invoice.invoice_id} links={paymentLinks} isMobile={isMobile}/>}
         {!isMobile&&<p className="mt-5 rounded-xl bg-[#e6efe3] p-3 text-center text-sm text-[#254b37]">Банкны аппын товчнууд зөвхөн гар утсан дээр харагдана. QR уншуулж төлсний дараа доорх товчийг дарна уу.</p>}
         {isMobile&&<p className="mt-4 text-center text-xs text-[#65766b]">Банкны апп суулгасан байх шаардлагатай. Safari эсвэл Chrome-оор сайтаа нээгээрэй. Төлсний дараа GREENROOM руу буцаж ирэхэд төлбөрийг автоматаар шалгана. Апп нээгдэхгүй бол өөр банк сонгох эсвэл QR код ашиглана уу.</p>}
         {error&&<p className="error-text mt-4" role="alert">{error}</p>}
