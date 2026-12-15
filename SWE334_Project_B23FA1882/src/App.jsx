@@ -63,7 +63,7 @@ function Home() {
       <div className="max-w-[1260px] mx-auto px-6 md:px-10 relative z-10 pt-20 md:pt-28 pb-14 md:pb-16">
         <div className="max-w-[760px] mx-auto text-center">
           <p className="eyebrow tracking-[.28em] flex justify-center items-center gap-2"><Leaf size={15}/> ОФФИСЫН УРГАМАЛ · УЛААНБААТАР</p>
-          <h1 className="serif text-[clamp(54px,8.4vw,118px)] leading-[.95] tracking-[-.046em] mt-6 text-[#254b37]">Байгалиа <em className="font-normal">дэргэдээ.</em></h1>
+          <h1 className="serif text-[clamp(54px,8.4vw,118px)] leading-[.95] tracking-[-.046em] mt-6 text-[#254b37]">Bring nature <em className="font-normal">inside.</em></h1>
           <p className="mt-7 text-[#6c786d] text-base md:text-lg max-w-[550px] mx-auto leading-relaxed">Ажлын ширээнээс оффисын булан хүртэл — өдөр бүрийг илүү ногоон, тайван, бүтээлч болгох ургамлууд.</p>
           <div className="mt-9 flex justify-center gap-3 flex-wrap"><Link className="primary-btn" to="/shop">Ургамлууд үзэх <ArrowRight size={18}/></Link><a href="#collection" className="secondary-btn">Тавиуртай танилцах <ChevronDown size={17}/></a></div>
         </div>
