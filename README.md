@@ -5,10 +5,10 @@
 GREENROOM нь оффис болон гэрийн орчинд тохирох ургамлыг нэг дороос хайж, сонгож, захиалах боломжтой цахим дэлгүүр юм. Ургамлын мэдээлэл, арчилгааны зөвлөгөө, интерактив тавиур, захиалга болон дэлгүүрийн удирдлагыг нэг системд нэгтгэнэ.
 
 - [Vercel дээрх сайтын хаяг](https://swe-334-plant-store.vercel.app/)
-- [Хамгаалалт-2 — QPay хувилбарын эх код](https://github.com/B23FA1882/SWE334_PlantStore/tree/feat/qpay-only-greenroom)
-- [Шинэчилсэн дэлгэрэнгүй README](https://github.com/B23FA1882/SWE334_PlantStore/blob/feat/qpay-only-greenroom/SWE334_Project_B23FA1882/README.md)
+- [Хамгаалалт-2 — QPay хувилбарын эх код](https://github.com/B23FA1882/SWE334_PlantStore/tree/main)
+- [Шинэчилсэн дэлгэрэнгүй README](https://github.com/B23FA1882/SWE334_PlantStore/blob/main/SWE334_Project_B23FA1882/README.md)
 
-> **Хувилбарын мэдээлэл:** `main` нь өмнөх Stripe туршилтын хувилбар. Botxon + QPay болон Хамгаалалт-2-ын нэмэлт хөгжүүлэлт `feat/qpay-only-greenroom` салбарт байна. Энэ README нэмэгдсэнээр шинэ төлбөрийн код production-д автоматаар нэгтгэгдэхгүй.
+> **Хувилбарын мэдээлэл:** `main` салбарт Botxon + QPay болон Хамгаалалт-2-ын шинэчлэл нэгтгэгдсэн. Vercel-ийн production байршуулалт, бодит төлбөрийн баталгаажуулалт болон webhook хүргэлтийг тусад нь шалгана.
 
 ## Төслийн зорилго
 
@@ -42,7 +42,7 @@ GREENROOM нь оффис болон гэрийн орчинд тохирох у
 Node.js болон Git суулгасан байх шаардлагатай. Шинэ QPay хувилбарыг татах:
 
 ```powershell
-git clone --branch feat/qpay-only-greenroom https://github.com/B23FA1882/SWE334_PlantStore.git
+git clone https://github.com/B23FA1882/SWE334_PlantStore.git
 cd SWE334_PlantStore/SWE334_Project_B23FA1882
 npm install
 Copy-Item .env.example .env.local
@@ -67,9 +67,9 @@ npm run dev
 
 Primary key, foreign key, 1:N болон N:M холбоо, RLS ашиглана. Төлбөрийн дүн болон төлөвийг сервер баталгаажуулж, хүргэлтийн төлөвийг тусад нь удирдана.
 
-- [ERD — шинэ хувилбар](https://github.com/B23FA1882/SWE334_PlantStore/blob/feat/qpay-only-greenroom/SWE334_Project_B23FA1882/docs/ERD.md)
+- [ERD — шинэ хувилбар](https://github.com/B23FA1882/SWE334_PlantStore/blob/main/SWE334_Project_B23FA1882/docs/ERD.md)
 - [Wireframe, хэрэглэгчийн урсгал](SWE334_Project_B23FA1882/docs/WIREFRAME.md)
-- [Тохиргооны дэлгэрэнгүй заавар](https://github.com/B23FA1882/SWE334_PlantStore/blob/feat/qpay-only-greenroom/SWE334_Project_B23FA1882/README.md)
+- [Тохиргооны дэлгэрэнгүй заавар](https://github.com/B23FA1882/SWE334_PlantStore/blob/main/SWE334_Project_B23FA1882/README.md)
 
 ## QPay төлбөрийн урсгал
 
@@ -89,7 +89,7 @@ React → Supabase Edge Function → Botxon Gateway → QPay QR → банкны
 
 ## Хамгаалалт-2
 
-Шинэчилсэн код, ERD, wireframe, төлбөрийн туршилтын заавар болон хүлээлгэн өгөх checklist-ийг [дэлгэрэнгүй README](https://github.com/B23FA1882/SWE334_PlantStore/blob/feat/qpay-only-greenroom/SWE334_Project_B23FA1882/README.md)-ээс харна уу.
+Шинэчилсэн код, ERD, wireframe, төлбөрийн туршилтын заавар болон хүлээлгэн өгөх checklist-ийг [дэлгэрэнгүй README](https://github.com/B23FA1882/SWE334_PlantStore/blob/main/SWE334_Project_B23FA1882/README.md)-ээс харна уу.
 
 **Оюутны код:** B23FA1882 · **Хичээл:** SWE334 · 2026
 
