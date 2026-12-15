@@ -67,7 +67,7 @@ function Home() {
           <p className="mt-7 text-[#6c786d] text-base md:text-lg max-w-[550px] mx-auto leading-relaxed">Ажлын ширээнээс оффисын булан хүртэл — өдөр бүрийг илүү ногоон, тайван, бүтээлч болгох ургамлууд.</p>
           <div className="mt-9 flex justify-center gap-3 flex-wrap"><Link className="primary-btn" to="/shop">Ургамлууд үзэх <ArrowRight size={18}/></Link><a href="#collection" className="secondary-btn">Тавиуртай танилцах <ChevronDown size={17}/></a></div>
         </div>
-        <div className="flex items-center justify-center gap-7 sm:gap-12 mt-16 text-[#9ba596] uppercase text-[10px] sm:text-xs tracking-[.19em]"><span>Ногоон орчин</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Нямбай сонголт</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Оффист зориулав</span></div>
+        <div className="flex items-center justify-center gap-7 sm:gap-12 mt-16 text-[#9ba596] uppercase text-[10px] sm:text-xs tracking-[.19em]"><span>Ногоон орчин</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Амар сонголт</span><span className="w-1 h-1 bg-[#a7b6a2] rounded-full"/><span>Оффист зориулав</span></div>
       </div>
     </section>
     <section className="max-w-[1160px] mx-auto px-5 sm:px-9 pt-16" id="collection">
@@ -80,10 +80,8 @@ function Home() {
     </section>
     <section id="about" className="mx-auto max-w-[1180px] mt-20 px-6 scroll-mt-28"><div className="about-panel">
       <div className="relative"><p className="eyebrow" style={{color:"#d3e3ce"}}>02 / БИДНИЙ ТУХАЙ</p><h2 className="serif text-4xl md:text-6xl leading-tight mt-5">Ногоон орчин <em>шинэ санаа</em> төрүүлнэ.</h2><div className="text-[#e3eee1] max-w-xl mt-5 leading-relaxed space-y-4">
-      <p>GREENROOM бол оффис болон гэрийн орчинд тохирох ургамал, цэцгийг нэг дороос сонгох цахим дэлгүүр юм. Бид өдөр тутмын орон зайг илүү таатай, ногоон болгох энгийн сонголтыг санал болгодог.</p>
-      <p>Ургамал бүрийн гэрэл, усалгаа, арчилгааны мэдээлэлтэй танилцаж, өөрийн орчин болон боломжид тохирох ургамлаа сонгоорой. Интерактив тавиураар аялж, үнэ болон ангиллаар шүүн, хүссэн бүтээгдэхүүнээ захиалах боломжтой.</p>
-      <p>Захиалгаа онлайнаар үүсгэж, QPay QR эсвэл гар утасны банкны апп ашиглан төлөх, захиалгын явцаа нэг дороос хянах шийдлийг бүрдүүлсэн.</p>
-      </div><div className="grid sm:grid-cols-3 gap-2 mt-6 text-xs text-[#e3eee1]">{[{icon:Leaf,label:'Нямбай сонголт'},{icon:Sprout,label:'Арчилгааны мэдээлэл'},{icon:ShoppingBag,label:'Хялбар захиалга'}].map(({icon:Icon,label})=><div key={label} className="flex items-center gap-2 rounded-xl border border-white/20 p-3"><Icon size={18}/><span>{label}</span></div>)}</div><Link to="/shop" className="inline-flex items-center gap-2 bg-[#f4f4e9] text-[#31553c] rounded-full px-6 py-3 mt-7 text-sm font-semibold">Ургамлаа сонгох <ArrowRight size={17}/></Link></div>
+      <p>GREENROOM бол оффис болон гэрийн орчинд тохирох ургамал, цэцгийг нэг дороос сонгох цахим дэлгүүр юм. Бид өдөр тутмын орон зайг илүү таатай, ногоон болгох энгийн сонголтыг санал болгож байна.</p>
+      </div><div className="flex mt-6 text-xs text-[#e3eee1]"><div className="inline-flex items-center gap-2 rounded-xl border border-white/20 p-3"><Leaf size={18}/><span>Амар сонголт</span></div></div><Link to="/shop" className="inline-flex items-center gap-2 bg-[#f4f4e9] text-[#31553c] rounded-full px-6 py-3 mt-7 text-sm font-semibold">Ургамлаа сонгох <ArrowRight size={17}/></Link></div>
       <div className="flex justify-center items-end"><PlantArt plant={demoPlants[0]} className="w-60 h-[270px] sm:w-[310px] sm:h-[340px] drop-shadow-2xl"/></div>
     </div></section>
   </>
