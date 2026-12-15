@@ -5,6 +5,13 @@ import { demoPlants } from '../data/demoPlants'
 import { StoreContext } from './storeContext'
 const readCart = () => { try { return JSON.parse(localStorage.getItem('greenroom-cart') || '[]') } catch { return [] } }
 
+function fetchCatalog() {
+  return Promise.all([
+    supabase.from('products').select('*, categories(name)').order('created_at', { ascending: false }),
+    supabase.from('categories').select('id,name,slug').order('name'),
+  ])
+}
+
 export function StoreProvider({ children }) {
   const [products, setProducts] = useState(demoPlants)
   const [categories, setCategories] = useState([])
@@ -19,36 +26,39 @@ export function StoreProvider({ children }) {
   const notify=useCallback(message=>setToast({message}),[])
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),4000);return()=>clearTimeout(timer)},[toast])
 
-  const refreshProducts = useCallback(async (isActive = () => true, showLoading = true) => {
-    if (!supabase) return
-    if (showLoading) setLoadingProducts(true)
-    try {
-      const [{ data, error }, cat] = await Promise.all([
-        supabase.from('products').select('*, categories(name)').order('created_at', { ascending: false }),
-        supabase.from('categories').select('id,name,slug').order('name'),
-      ])
-      if (!isActive()) return
-      if (error) {
-        setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
-      } else {
-        setProducts((data || []).filter(item=>item.slug!=='internal-botxon-test-1000').map(item => ({
-          ...item, category: item.categories?.name || 'Ургамал', price: Number(item.price),
-        })))
-        setDbError('')
-      }
-      if (!cat.error) setCategories(cat.data || [])
-    } catch (error) {
-      if (isActive()) setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
-    } finally {
-      if (isActive()) setLoadingProducts(false)
+  const applyCatalog = useCallback(([{ data, error }, cat]) => {
+    if (error) {
+      setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
+    } else {
+      setProducts((data || []).filter(item=>item.slug!=='internal-botxon-test-1000').map(item => ({
+        ...item, category: item.categories?.name || 'Ургамал', price: Number(item.price),
+      })))
+      setDbError('')
     }
+    if (!cat.error) setCategories(cat.data || [])
+    setLoadingProducts(false)
   }, [])
 
+  const refreshProducts = useCallback(async () => {
+    if (!supabase) return
+    setLoadingProducts(true)
+    try { applyCatalog(await fetchCatalog()) }
+    catch (error) {
+      setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
+      setLoadingProducts(false)
+    }
+  }, [applyCatalog])
+
   useEffect(() => {
+    if (!supabase) return
     let active=true
-    const timer=setTimeout(()=>{if(active)void refreshProducts(()=>active)},0)
-    return ()=>{active=false;clearTimeout(timer)}
-  }, [refreshProducts,profile?.role])
+    fetchCatalog().then(result=>{if(active)applyCatalog(result)})
+      .catch(error=>{if(active){
+        setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
+        setLoadingProducts(false)
+      }})
+    return ()=>{active=false}
+  }, [applyCatalog,profile?.role])
 
   useEffect(() => {
     if (!supabase) return
@@ -57,7 +67,7 @@ export function StoreProvider({ children }) {
       if (mounted) { setUser(data.user ?? null); setAuthReady(true) }
     }).catch(() => { if (mounted) setAuthReady(true) })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) { setUser(session?.user ?? null); setAuthReady(true) }
+      if (mounted) { setUser(session?.user ?? null); if(!session?.user) setLoadedProfile(null); setAuthReady(true) }
     })
     return () => { mounted = false; subscription.unsubscribe() }
   }, [])
