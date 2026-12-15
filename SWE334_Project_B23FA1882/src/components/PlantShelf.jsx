@@ -3,7 +3,7 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { ChevronLeft, ChevronDown, Leaf, Minus, Plus, ShoppingBag, Sun, Droplets, X } from 'lucide-react'
 import PlantArt from './PlantArt'
 import { money } from '../data/demoPlants'
-import { useStore } from '../store/StoreProvider'
+import { useStore } from '../store/storeContext'
 
 const spring = { type: 'spring', bounce: 0, duration: 0.55 }
 

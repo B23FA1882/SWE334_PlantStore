@@ -8,7 +8,7 @@ export default function PlantArt({ plant, className = '' }) {
   const leaf = (x,y,w,h,deg,k,col='#416c43') =>
     <ellipse key={k} cx={x} cy={y} rx={w} ry={h} transform={`rotate(${deg} ${x} ${y})`} fill={col} stroke="#254d31" strokeWidth=".8" />
   const path = (d,k) => <path key={k} d={d} stroke="#4a6b42" strokeWidth="3.2" fill="none" strokeLinecap="round"/>
-  let branches = []
+  let branches
 
   if (form === 'cactus') {
     branches = <g><rect x="92" y="74" width="39" height="118" rx="20" fill="#558a5d" stroke="#2e6644" strokeWidth="3"/><rect x="72" y="119" width="28" height="52" rx="14" fill="#649b66" stroke="#326e48" strokeWidth="2"/><rect x="124" y="104" width="27" height="58" rx="13" fill="#649b66" stroke="#326e48" strokeWidth="2"/>{Array.from({length:13},(_,i)=><path key={i} d={`M ${99+(i%3)*10} ${82+Math.floor(i/3)*20} l -4 -3 m 4 3 l 4 -3`} stroke="#d8e2b4" strokeWidth="1.2"/>)}</g>

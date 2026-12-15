@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, Flower2, Heart, Leaf, LogIn, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sprout, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BarChart3, Check, ChevronDown, Flower2, Leaf, LogIn, Menu, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sprout, Trash2, UserRound, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { demoPlants, money } from './data/demoPlants'
-import { useStore } from './store/StoreProvider'
+import { useStore } from './store/storeContext'
 import PlantArt from './components/PlantArt'
 import AdminAnalytics from './components/AdminAnalytics'
 import PlantShelf, { PlantDetail } from './components/PlantShelf'
@@ -117,20 +117,19 @@ function Shop() {
     return arr.sort((a,b)=>sort==='priceLow'?a.price-b.price:sort==='priceHigh'?b.price-a.price:sort==='name'?a.name.localeCompare(b.name):new Date(b.created_at)-new Date(a.created_at))
   },[products,search,category,maxPrice,minPrice,fromDate,toDate,sort])
   const resetFilters=()=>{setSearch('');setCategory('Бүгд');setMinPrice('');setMaxPrice('');setFromDate('');setToDate('');setSort('latest');setPage(1)}
-  useEffect(()=>setPage(1),[search,category,maxPrice,minPrice,fromDate,toDate,sort])
   const perPage=8
   const pages=Math.max(1,Math.ceil(filtered.length/perPage))
   const currentPage=Math.min(page,pages)
   return <main className="page-shell">
     <div className="section-heading"><p className="eyebrow">УРГАМЛЫН ЦУГЛУУЛГА</p><h1 className="serif">Өөрийн <em>ургамлаа олоорой.</em></h1><p>Таны ажлын орчинд тохирох ургамлыг хайж олоорой.</p></div>
     <div className="filters defense-filters">
-      <label className="searchbox"><Search size={19}/><input placeholder="Нэрээр хайх..." aria-label="Ургамал хайх" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-      <label><span className="sr-only">Ангилал</span><select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
-      <label><span className="sr-only">Үнийн доод хязгаар</span><input type="number" min="0" aria-label="Доод үнэ" placeholder="Доод үнэ (₮)" value={minPrice} onChange={e=>setMinPrice(e.target.value)}/></label>
-      <label><span className="sr-only">Үнийн дээд хязгаар</span><input type="number" min="0" placeholder="Дээд үнэ (₮)" value={maxPrice} onChange={e=>setMaxPrice(e.target.value)}/></label>
-      <label><span className="sr-only">Эрэмбэлэх</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="latest">Шинэ эхэнд</option><option value="priceLow">Үнэ өсөхөөр</option><option value="priceHigh">Үнэ буурахаар</option><option value="name">Нэрээр</option></select></label>
+      <label className="searchbox"><Search size={19}/><input placeholder="Нэрээр хайх..." aria-label="Ургамал хайх" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
+      <label><span className="sr-only">Ангилал</span><select value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+      <label><span className="sr-only">Үнийн доод хязгаар</span><input type="number" min="0" aria-label="Доод үнэ" placeholder="Доод үнэ (₮)" value={minPrice} onChange={e=>{setMinPrice(e.target.value);setPage(1)}}/></label>
+      <label><span className="sr-only">Үнийн дээд хязгаар</span><input type="number" min="0" placeholder="Дээд үнэ (₮)" value={maxPrice} onChange={e=>{setMaxPrice(e.target.value);setPage(1)}}/></label>
+      <label><span className="sr-only">Эрэмбэлэх</span><select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}><option value="latest">Шинэ эхэнд</option><option value="priceLow">Үнэ өсөхөөр</option><option value="priceHigh">Үнэ буурахаар</option><option value="name">Нэрээр</option></select></label>
     </div>
-    <div className="flex flex-wrap items-end gap-3 mb-5"><label className="form-field flex-1 min-w-[130px]">Нэмэгдсэн эхлэх огноо<input type="date" value={fromDate} max={toDate||undefined} onChange={e=>setFromDate(e.target.value)}/></label><label className="form-field flex-1 min-w-[130px]">Дуусах огноо<input type="date" value={toDate} min={fromDate||undefined} onChange={e=>setToDate(e.target.value)}/></label><button className="secondary-btn" onClick={resetFilters}>Шүүлтүүр цэвэрлэх</button></div>
+    <div className="flex flex-wrap items-end gap-3 mb-5"><label className="form-field flex-1 min-w-[130px]">Нэмэгдсэн эхлэх огноо<input type="date" value={fromDate} max={toDate||undefined} onChange={e=>{setFromDate(e.target.value);setPage(1)}}/></label><label className="form-field flex-1 min-w-[130px]">Дуусах огноо<input type="date" value={toDate} min={fromDate||undefined} onChange={e=>{setToDate(e.target.value);setPage(1)}}/></label><button className="secondary-btn" onClick={resetFilters}>Шүүлтүүр цэвэрлэх</button></div>
     {(minPrice&&maxPrice&&Number(minPrice)>Number(maxPrice)||fromDate&&toDate&&fromDate>toDate)&&<p className="error-text mb-4" role="alert">Шүүлтүүрийн эхлэх, дуусах утгыг шалгана уу.</p>}
     <div className="flex items-center gap-2 text-xs text-[#899588] mb-6"><SlidersHorizontal size={15}/>{filtered.length} ургамал олдлоо</div>
     {loadingProducts?<div className="empty-state">Ачаалж байна...</div>:!filtered.length?<div className="empty-state"><Search className="mx-auto mb-4" size={32}/>Таны хайлтанд тохирох ургамал олдсонгүй.<button className="block text-[#456f50] underline mx-auto mt-3" onClick={resetFilters}>Шүүлтүүр цэвэрлэх</button></div>:<div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-7">{filtered.slice((currentPage-1)*perPage,currentPage*perPage).map(p=><PlantTile plant={p} key={p.id}/>)}</div>}
@@ -386,6 +385,14 @@ function Orders() {
   </main>
 }
 
+function fetchAdminData(){
+  return Promise.all([
+      supabase.from('orders').select('id,total_amount,status,fulfillment_status,payment_ref,created_at,profiles(full_name),order_items(products(slug))').order('created_at',{ascending:false}),
+      supabase.from('profiles').select('id,full_name,role,created_at'),
+      supabase.from('payments').select('id,order_id,amount,status,provider,created_at').order('created_at',{ascending:false}),
+  ])
+}
+
 function Admin() {
   const {products,categories,refreshProducts} = useStore()
   const [tab,setTab]=useState('products')
@@ -406,17 +413,21 @@ function Admin() {
   const [deliveryBusy,setDeliveryBusy]=useState(null)
   const [paymentBusy,setPaymentBusy]=useState(null)
 
-  const loadAdmin=async()=>{
-    setAdminLoading(true);setError('')
-    const [o,u,pm]=await Promise.all([
-      supabase.from('orders').select('id,total_amount,status,fulfillment_status,payment_ref,created_at,profiles(full_name),order_items(products(slug))').order('created_at',{ascending:false}),
-      supabase.from('profiles').select('id,full_name,role,created_at'),
-      supabase.from('payments').select('id,order_id,amount,status,provider,created_at').order('created_at',{ascending:false}),
-    ])
+  const applyAdminResults=useCallback(([o,u,pm])=>{
     if(o.error||u.error||pm.error){setError('Админы өгөгдлийг бүрэн татаж чадсангүй. Дахин шинэчилнэ үү.');setAdminLoading(false);return}
     setOrders(o.data||[]);setUsers(u.data||[]);setPayments(pm.data||[]);setAdminLoading(false)
+  },[])
+  const loadAdmin=async()=>{
+    setAdminLoading(true);setError('')
+    try{applyAdminResults(await fetchAdminData())}
+    catch{setError('Админы өгөгдлийг татаж чадсангүй.');setAdminLoading(false)}
   }
-  useEffect(()=>{loadAdmin()},[])
+  useEffect(()=>{
+    let active=true
+    fetchAdminData().then(results=>{if(active)applyAdminResults(results)})
+      .catch(()=>{if(active){setError('Админы өгөгдлийг татаж чадсангүй.');setAdminLoading(false)}})
+    return ()=>{active=false}
+  },[applyAdminResults])
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),4500);return()=>clearTimeout(timer)},[notice])
   const reconcilePayment=async order=>{
     setPaymentBusy(order.id);setError('')
