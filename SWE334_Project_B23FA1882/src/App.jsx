@@ -262,7 +262,7 @@ function Orders() {
   useEffect(()=>{
     if(!supabase||!user)return
     let alive=true
-    supabase.from('orders').select(orderFields).eq('user_id',user.id).neq('status','cancelled').order('created_at',{ascending:false})
+    customerOrders(user.id).order('created_at',{ascending:false})
       .then(({data,error})=>{if(alive){setOrders(data||[]);setError(error?.message||'');setLoading(false)}})
     return ()=>{alive=false}
   },[user])
@@ -293,7 +293,7 @@ function Orders() {
     try{
       const {data,error}=await supabase.functions.invoke('botxon-test-order',{body:{}})
       if(error||!data?.orderId)throw new Error(error?.message||'Туршилтын захиалга үүссэнгүй.')
-      const {data:row,error:readError}=await supabase.from('orders').select(orderFields).eq('id',data.orderId).single()
+      const {data:row,error:readError}=await customerOrders(user.id).eq('id',data.orderId).single()
       if(readError||!row)throw new Error('Захиалгын жагсаалтаа шинэчилнэ үү.')
       if(dueForReview(row)){
         const status=await checkPayment(row.id,{reopen:true})
@@ -559,6 +559,12 @@ export default function App() {
   return <div className="min-h-screen flex flex-col"><Header/><Notice/><div className="flex-1">
     <Routes><Route path="/" element={<Home/>}/><Route path="/shop" element={<Shop/>}/><Route path="/plant/:slug" element={<PlantRoute/>}/><Route path="/auth" element={<Auth/>}/><Route path="/reset-password" element={<ResetPassword/>}/><Route path="/cart" element={<Cart/>}/><Route path="/orders" element={<RequireUser><Orders/></RequireUser>}/><Route path="/admin" element={<RequireUser admin><Admin/></RequireUser>}/><Route path="*" element={<NotFound/>}/></Routes>
   </div><Footer/><GlobalToast/></div>
+}
+
+function customerOrders(userId) {
+  // A verified late payment makes an archived order visible again.
+  return supabase.from('orders').select(orderFields).eq('user_id',userId)
+    .neq('status','cancelled').or('customer_hidden_at.is.null,status.neq.pending')
 }
 
 function HeaderLink({ to, mobile, children }) {
