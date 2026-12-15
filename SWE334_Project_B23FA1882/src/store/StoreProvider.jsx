@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase, isConfigured } from '../lib/supabase'
 import { demoPlants } from '../data/demoPlants'
 
-const StoreContext = createContext(null)
+import { StoreContext } from './storeContext'
 const readCart = () => { try { return JSON.parse(localStorage.getItem('greenroom-cart') || '[]') } catch { return [] } }
 
 export function StoreProvider({ children }) {
@@ -10,7 +10,8 @@ export function StoreProvider({ children }) {
   const [categories, setCategories] = useState([])
   const [cart, setCart] = useState(readCart)
   const [user, setUser] = useState(null)
-  const [profile, setProfile] = useState(null)
+  const [loadedProfile, setLoadedProfile] = useState(null)
+  const profile = user && loadedProfile?.id === user.id ? loadedProfile : null
   const [authReady, setAuthReady] = useState(!isConfigured)
   const [loadingProducts, setLoadingProducts] = useState(isConfigured)
   const [dbError, setDbError] = useState('')
@@ -18,26 +19,36 @@ export function StoreProvider({ children }) {
   const notify=useCallback(message=>setToast({message}),[])
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),4000);return()=>clearTimeout(timer)},[toast])
 
-  const refreshProducts = useCallback(async () => {
+  const refreshProducts = useCallback(async (isActive = () => true, showLoading = true) => {
     if (!supabase) return
-    setLoadingProducts(true)
-    const [{ data, error }, cat] = await Promise.all([
-      supabase.from('products').select('*, categories(name)').order('created_at', { ascending: false }),
-      supabase.from('categories').select('id,name,slug').order('name'),
-    ])
-    if (error) {
-      setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
-    } else {
-      setProducts((data || []).filter(item=>item.slug!=='internal-botxon-test-1000').map(item => ({
-        ...item, category: item.categories?.name || 'Ургамал', price: Number(item.price),
-      })))
-      setDbError('')
+    if (showLoading) setLoadingProducts(true)
+    try {
+      const [{ data, error }, cat] = await Promise.all([
+        supabase.from('products').select('*, categories(name)').order('created_at', { ascending: false }),
+        supabase.from('categories').select('id,name,slug').order('name'),
+      ])
+      if (!isActive()) return
+      if (error) {
+        setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
+      } else {
+        setProducts((data || []).filter(item=>item.slug!=='internal-botxon-test-1000').map(item => ({
+          ...item, category: item.categories?.name || 'Ургамал', price: Number(item.price),
+        })))
+        setDbError('')
+      }
+      if (!cat.error) setCategories(cat.data || [])
+    } catch (error) {
+      if (isActive()) setDbError('Өгөгдлийн сантай холбогдож чадсангүй: ' + error.message)
+    } finally {
+      if (isActive()) setLoadingProducts(false)
     }
-    if (!cat.error) setCategories(cat.data || [])
-    setLoadingProducts(false)
   }, [])
 
-  useEffect(() => { refreshProducts() }, [refreshProducts,profile?.role])
+  useEffect(() => {
+    let active=true
+    const timer=setTimeout(()=>{if(active)void refreshProducts(()=>active)},0)
+    return ()=>{active=false;clearTimeout(timer)}
+  }, [refreshProducts,profile?.role])
 
   useEffect(() => {
     if (!supabase) return
@@ -55,11 +66,10 @@ export function StoreProvider({ children }) {
     if (!supabase || !user?.id) return
     let mounted = true
     supabase.from('profiles').select('id,full_name,role').eq('id', user.id).single().then(({ data }) => {
-      if (mounted) setProfile(data ?? null)
+      if (mounted) setLoadedProfile(data ?? null)
     })
     return () => { mounted = false }
   }, [user?.id])
-  useEffect(() => { if (!user) setProfile(null) }, [user])
   useEffect(() => { localStorage.setItem('greenroom-cart', JSON.stringify(cart)) }, [cart])
 
   const addToCart = (plant, quantity = 1) => {
@@ -94,15 +104,10 @@ export function StoreProvider({ children }) {
     return data
   }
 
-  const value = useMemo(() => ({
+  const value = {
     products, categories, cart, user, profile, authReady, loadingProducts, dbError, isConfigured,
     addToCart, changeQty, removeFromCart, placeOrder, cartCount, total, refreshProducts, toast, notify, dismissToast:()=>setToast(null),
-  }), [products, categories, cart, user, profile, authReady, loadingProducts, dbError, cartCount, total, refreshProducts, toast, notify])
+  }
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
 
-export const useStore = () => {
-  const context = useContext(StoreContext)
-  if (!context) throw new Error('useStore must be inside StoreProvider')
-  return context
-}
