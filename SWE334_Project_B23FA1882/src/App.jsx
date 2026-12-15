@@ -230,6 +230,8 @@ function RequireUser({children,admin=false}) {
   return children
 }
 
+const failedInvoiceMessage = 'Нэхэмжлэх амжилтгүй болсон. Админтай холбогдоно уу.'
+
 function Orders() {
   const {user,profile} = useStore()
   const [orders,setOrders]=useState([])
@@ -298,12 +300,18 @@ function Orders() {
     if(!order.payment_ref&&!window.confirm('QPay нэхэмжлэх үүсгэх үү? QR үүссэний дараа Botxon-оор хүчингүй болгох хүртэл захиалгыг цуцлах боломжгүй.'))return
     setPaying(order.id);setError('');setNotice('')
     try{
+      // Cached QR data can outlive the invoice at the gateway.
+      if(order.payment_ref?.startsWith('botxon:')&&order.payment_ref!=='botxon:creating'){
+        const status=await checkPayment(order.id,{reopen:true})
+        if(status!=='pending')return
+      }
       const {data,error}=await supabase.functions.invoke('botxon-invoice',{body:{orderId:order.id}})
       if(error){
         let message=error.message
         try{const details=await error.context?.json();message=details?.error||message}catch{/* provider response may be unavailable */}
         throw new Error(message)
       }
+      if(data?.status==='failed'){setError(failedInvoiceMessage);return}
       if(!data?.invoice_id)throw new Error('QPay нэхэмжлэх үүссэнгүй.')
       setInvoice({orderId:order.id,...data});setOrders(items=>items.map(item=>item.id===order.id?{...item,payment_ref:'botxon:'+data.invoice_id}:item))
     }catch(err){
@@ -322,6 +330,9 @@ function Orders() {
       clearTimeout(timer);inFlight=true
       try{
         const {data,error}=await supabase.functions.invoke('botxon-status',{body:{orderId:id}})
+        if(!stopped&&!error&&data?.status==='failed'){
+          setInvoice(null);setError(failedInvoiceMessage);return
+        }
         if(!stopped&&!error&&data?.status==='paid'){
           setOrders(items=>items.map(item=>item.id===id?{...item,status:'paid'}:item))
           setError('');setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.');return
@@ -336,7 +347,7 @@ function Orders() {
     document.addEventListener('visibilitychange',onReturn)
     return ()=>{stopped=true;clearTimeout(timer);window.removeEventListener('focus',onReturn);window.removeEventListener('pageshow',onReturn);document.removeEventListener('visibilitychange',onReturn)}
   },[invoice?.orderId])
-  const checkPayment=async(orderId)=>{
+  const checkPayment=async(orderId,{reopen=false}={})=>{
     if(!orderId)return
     setChecking(true);setError('');setNotice('')
     try{
@@ -349,7 +360,10 @@ function Orders() {
       if(data?.status==='paid'){
         setOrders(items=>items.map(item=>item.id===orderId?{...item,status:'paid'}:item))
         setInvoice(null);setNotice('Төлбөр амжилттай баталгаажлаа.')
-      }else if(data?.status==='failed')setError('Нэхэмжлэх амжилтгүй болсон. Админтай холбогдоно уу.')
+      }else if(data?.status==='failed'){
+        setInvoice(current=>current?.orderId===orderId?null:current)
+        setError(failedInvoiceMessage)
+      }else if(reopen&&data?.status==='pending')return 'pending'
       else setError('QPay төлбөр хараахан баталгаажаагүй байна. Төлбөр хийсний дараа дахин шалгана уу.')
     }catch(err){setError('QPay шалгалт: '+err.message)}
     finally{setChecking(false)}
